@@ -20,6 +20,24 @@ export const localChatService = {
     const messages = await window.chatStorage.getMessages(userId, conversationId);
     return normalizeMessageStatus(messages);
   },
+  async getMessagesPage(
+    userId: string,
+    conversationId: string,
+    pageSize = 10,
+    before: { createdAt: number; id: string } | null = null
+  ) {
+    const result = await window.chatStorage.getMessagesPage(
+      userId,
+      conversationId,
+      pageSize,
+      before
+    );
+
+    return {
+      messages: normalizeMessageStatus(result.messages),
+      hasMore: result.hasMore,
+    };
+  },
 
   async getAllMessages(userId: string) {
     const messages = await window.chatStorage.getAllMessages(userId);
@@ -46,10 +64,10 @@ export const localChatService = {
   ) {
     return window.chatStorage.updateMessage(userId, conversationId, messageId, updates);
   },
-   clearMessages(userId: string, conversationId: string) {
-  return window.chatStorage.clearMessages(
-    userId,
-    conversationId
-  );
-},
+  clearMessages(userId: string, conversationId: string) {
+    return window.chatStorage.clearMessages(
+      userId,
+      conversationId
+    );
+  },
 };

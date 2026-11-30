@@ -1,6 +1,14 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("chatStorage", {
+  getMessagesPage: (userId, conversationId, pageSize = 10, before = null) =>
+    ipcRenderer.invoke(
+      "chat:get-messages-page",
+      userId,
+      conversationId,
+      pageSize,
+      before
+    ),
   saveConversations: (userId, conversations) =>
     ipcRenderer.invoke("chat:save-conversations", userId, conversations),
 

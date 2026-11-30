@@ -154,7 +154,7 @@ export default function ChatPage() {
 
   const {
     sendMessage,
-    downloadIncomingAttachments, handleRetryAttachment,publishPinMessages
+    downloadIncomingAttachments, handleRetryAttachment, publishPinMessages
   } = useChatMessages({
     userEmail,
     userId,
@@ -183,7 +183,7 @@ export default function ChatPage() {
     connected,
     publish,
     conversationsRef,
-    selectedRef,setSelected,
+    selectedRef, setSelected,
     messagesByConversation,
     setMessagesByConversation,
     setConversations,
@@ -205,10 +205,15 @@ export default function ChatPage() {
     handleSelectConversation,
     handleNewChatSelect,
     handleDeleteConversation,
+    loadOlderMessages,
+    hasMoreMessages,
+    loadingInitialMessages,
+    loadingOlderMessages,
   } = useChatConversationActions({
     userId,
     conversations,
     selected,
+    messagesByConversation,
     setConversations,
     setSelected,
     setMessagesByConversation,
@@ -737,75 +742,75 @@ export default function ChatPage() {
     (item) => item.messageId
   );
 
-const updatePinnedMessages = (
+  const updatePinnedMessages = (
     nextPins: PinnedMessage[]
-) => {
+  ) => {
     if (!selected) return;
 
     const conversationId = selected.id;
 
     setConversations((previous) =>
-        previous.map((conversation) =>
-            conversation.id === conversationId
-                ? { ...conversation, pinnedMessages: nextPins }
-                : conversation
-        )
+      previous.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, pinnedMessages: nextPins }
+          : conversation
+      )
     );
 
     setSelected((previous) =>
-        previous?.id === conversationId
-            ? { ...previous, pinnedMessages: nextPins }
-            : previous
+      previous?.id === conversationId
+        ? { ...previous, pinnedMessages: nextPins }
+        : previous
     );
-};
+  };
 
-const handlePinMessage = (message: ChatMessage) => {
-  if (!selected) return;
+  const handlePinMessage = (message: ChatMessage) => {
+    if (!selected) return;
 
-  if (message.deleted || message.deletedForEveryone) {
-    antdMessage.warning("Deleted messages cannot be pinned");
-    return;
-  }
+    if (message.deleted || message.deletedForEveryone) {
+      antdMessage.warning("Deleted messages cannot be pinned");
+      return;
+    }
 
-  const messageId = String(message.id);
-  const currentPins = selected.pinnedMessages ?? [];
+    const messageId = String(message.id);
+    const currentPins = selected.pinnedMessages ?? [];
 
-  if (currentPins.some((pin) => pin.messageId === messageId)) return;
+    if (currentPins.some((pin) => pin.messageId === messageId)) return;
 
-  if (currentPins.length >= 3) {
-    antdMessage.warning("You can pin up to 3 messages in a conversation");
-    return;
-  }
+    if (currentPins.length >= 3) {
+      antdMessage.warning("You can pin up to 3 messages in a conversation");
+      return;
+    }
 
-  const nextPins = [
-    ...currentPins,
-    {
-      messageId,
-      pinnedAt: Date.now(),
-    },
-  ];
+    const nextPins = [
+      ...currentPins,
+      {
+        messageId,
+        pinnedAt: Date.now(),
+      },
+    ];
 
-  updatePinnedMessages(nextPins);
+    updatePinnedMessages(nextPins);
 
-  publishPinMessages(
-    nextPins.map((pin) => pin.messageId)
-  );
-};
-const handleUnpinMessage = (message: ChatMessage) => {
-  if (!selected) return;
+    publishPinMessages(
+      nextPins.map((pin) => pin.messageId)
+    );
+  };
+  const handleUnpinMessage = (message: ChatMessage) => {
+    if (!selected) return;
 
-  const messageId = String(message.id);
+    const messageId = String(message.id);
 
-  const nextPins = (selected.pinnedMessages ?? []).filter(
-    (pin) => pin.messageId !== messageId
-  );
+    const nextPins = (selected.pinnedMessages ?? []).filter(
+      (pin) => pin.messageId !== messageId
+    );
 
-  updatePinnedMessages(nextPins);
+    updatePinnedMessages(nextPins);
 
-  publishPinMessages(
-    nextPins.map((pin) => pin.messageId)
-  );
-};
+    publishPinMessages(
+      nextPins.map((pin) => pin.messageId)
+    );
+  };
   const handlePinnedMessageClick = (messageId: string) => {
     const element = document.getElementById(
       `message-${messageId}`
@@ -852,7 +857,15 @@ const handleUnpinMessage = (message: ChatMessage) => {
             onTabChange={setSidebarTab}
             onSelect={handleSelectConversation}
             onDelete={handleDeleteConversation}
-            onArchive={toggleArchive}
+            onArchive={(id: string) => {
+              const conversation = conversations.find(
+                (item) => String(item.id) === String(id)
+              );
+
+              if (conversation) {
+                toggleArchive(conversation);
+              }
+            }}
             onNewChat={() => setNewChatVisible(true)}
             onCreateGroup={() =>
               setCreateGroupVisible(true)
@@ -940,6 +953,7 @@ const handleUnpinMessage = (message: ChatMessage) => {
                 {/* Messages */}
                 <div className="chat-message-content">
                   <MessageList
+                    key={String(selected.id)}
                     messages={messages}
                     conversationImages={conversationImages}
                     onDeleteMessageEveryOne={handleDeleteMessage}
@@ -951,9 +965,13 @@ const handleUnpinMessage = (message: ChatMessage) => {
                     onCopyMessages={handleCopySelectedMessages}
                     onForwardMessages={handleForwardSelectedMessages}
                     onDeleteMessages={handleDeleteSelectedMessages}
-                     pinnedMessageIds={pinnedMessageIds}
+                    pinnedMessageIds={pinnedMessageIds}
                     onPinMessage={handlePinMessage}
                     onUnpinMessage={handleUnpinMessage}
+                    loadOlderMessages={loadOlderMessages}
+                    hasMoreMessages={hasMoreMessages}
+                    loadingInitialMessages={loadingInitialMessages}
+                    loadingOlderMessages={loadingOlderMessages}
                   />
                 </div>
 

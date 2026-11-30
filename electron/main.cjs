@@ -93,6 +93,10 @@ function createTables() {
     CREATE INDEX IF NOT EXISTS idx_messages_user_conversation
     ON messages (userId, conversationId, createdAt)
   `);
+  db.run(`
+  CREATE INDEX IF NOT EXISTS idx_messages_pagination
+  ON messages (userId, conversationId, createdAt, id)
+`);
 }
 
 // --------------------------------------------------
@@ -294,6 +298,73 @@ function registerIpcHandlers() {
       return parseData(rows);
     }
   );
+
+// GET PAGINATED MESSAGES FOR ONE CONVERSATION
+ipcMain.handle(
+  "chat:get-messages-page",
+  async (_event, userId, conversationId, pageSize = 10, before = null) => {
+    const uid = String(userId);
+    const cid = String(conversationId);
+
+    const limit = Math.max(
+      1,
+      Math.min(Number(pageSize) || 10, 100)
+    );
+
+    let rows;
+
+    const hasValidCursor =
+      before &&
+      Number.isFinite(Number(before.createdAt)) &&
+      typeof before.id === "string";
+
+    if (hasValidCursor) {
+      rows = getRows(
+        `
+          SELECT data
+          FROM messages
+          WHERE userId = ?
+            AND conversationId = ?
+            AND (
+              createdAt < ?
+              OR (createdAt = ? AND id < ?)
+            )
+          ORDER BY createdAt DESC, id DESC
+          LIMIT ?
+        `,
+        [
+          uid,
+          cid,
+          Number(before.createdAt),
+          Number(before.createdAt),
+          before.id,
+          limit + 1,
+        ]
+      );
+    } else {
+      rows = getRows(
+        `
+          SELECT data
+          FROM messages
+          WHERE userId = ?
+            AND conversationId = ?
+          ORDER BY createdAt DESC, id DESC
+          LIMIT ?
+        `,
+        [uid, cid, limit + 1]
+      );
+    }
+
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    pageRows.reverse();
+
+    return {
+      messages: parseData(pageRows),
+      hasMore,
+    };
+  }
+);
 
   // GET ALL MESSAGES FOR A USER
   ipcMain.handle(

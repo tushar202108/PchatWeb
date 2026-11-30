@@ -42,24 +42,95 @@ export default function MessageList({
   pinnedMessageIds,
   onPinMessage,
   onUnpinMessage,
+  loadOlderMessages,
+  hasMoreMessages = false,
+  loadingOlderMessages = false,
+  loadingInitialMessages = false,
 }: Props) {
   const messageListRef = useRef<HTMLDivElement>(null);
   const swipeStartRef = useRef<{
     x: number;
     y: number;
   } | null>(null);
+  const isRequestingOlderRef = useRef(false);
+  const previousLoadingInitialRef = useRef(false);
+  const previousFirstMessageIdRef = useRef<string | null>(null);
+  const previousMessagesLengthRef = useRef(0);
+
+  const previousScrollMetricsRef = useRef<{
+    scrollHeight: number;
+    scrollTop: number;
+  } | null>(null);
+
+  const wasAtBottomRef = useRef(true);
   const isSelectionMode = selectedMessageIds.length > 0;
+const autoFillingOlderRef = useRef(false);
 
-  useLayoutEffect(() => {
-    const element = messageListRef.current;
 
-    if (!element) return;
+useLayoutEffect(() => {
+  const element = messageListRef.current;
 
-    element.scrollTo({
-      top: element.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [messages]);
+  if (
+    !element ||
+    loadingInitialMessages ||
+    loadingOlderMessages ||
+    messages.length === 0 ||
+    !hasMoreMessages ||
+    !loadOlderMessages
+  ) {
+    if (!hasMoreMessages) {
+      autoFillingOlderRef.current = false;
+    }
+
+    return;
+  }
+
+  const frame = requestAnimationFrame(() => {
+    const currentElement = messageListRef.current;
+
+    if (!currentElement) return;
+
+    // If messages don't fill the container, load another page.
+    const hasScrollableContent =
+      currentElement.scrollHeight >
+      currentElement.clientHeight + 1;
+
+    if (hasScrollableContent) {
+      autoFillingOlderRef.current = false;
+      return;
+    }
+
+    if (isRequestingOlderRef.current) return;
+
+    autoFillingOlderRef.current = true;
+
+    previousScrollMetricsRef.current = {
+      scrollHeight: currentElement.scrollHeight,
+      scrollTop: currentElement.scrollTop,
+    };
+
+    isRequestingOlderRef.current = true;
+
+    void Promise.resolve(loadOlderMessages())
+      .catch((error) => {
+        console.error(
+          "Failed to auto-load older messages:",
+          error
+        );
+      })
+      .finally(() => {
+        isRequestingOlderRef.current = false;
+      });
+  });
+
+  return () => cancelAnimationFrame(frame);
+}, [
+  messages,
+  hasMoreMessages,
+  loadingInitialMessages,
+  loadingOlderMessages,
+  loadOlderMessages,
+]);
 
   let previousDate = "";
 
@@ -80,13 +151,66 @@ export default function MessageList({
     : {
       backgroundColor: "var(--bg-main)",
     };
+  const handleMessageListScroll = () => {
+    const element = messageListRef.current;
+    if (!element) return;
 
+    const distanceFromBottom =
+      element.scrollHeight -
+      element.scrollTop -
+      element.clientHeight;
+
+    wasAtBottomRef.current = distanceFromBottom < 100;
+
+    if (
+      element.scrollTop <= 80 &&
+      hasMoreMessages &&
+      !loadingOlderMessages &&
+      !isRequestingOlderRef.current &&
+      loadOlderMessages
+    ) {
+      previousScrollMetricsRef.current = {
+        scrollHeight: element.scrollHeight,
+        scrollTop: element.scrollTop,
+      };
+
+      isRequestingOlderRef.current = true;
+
+      void Promise.resolve(loadOlderMessages())
+        .catch((error) => {
+          console.error("Failed to load older messages:", error);
+        })
+        .finally(() => {
+          isRequestingOlderRef.current = false;
+        });
+    }
+  };
   return (
     <div
       className={`message-list ${wallpaperUrl ? "has-wallpaper" : ""}`}
       ref={messageListRef}
+      onScroll={handleMessageListScroll}
       style={wallpaperStyle}
     >
+      {loadingInitialMessages && (
+        <div className="older-messages-loading">
+          Loading messages...
+        </div>
+      )}
+
+      {loadingOlderMessages && (
+        <div className="older-messages-loading">
+          Loading older messages...
+        </div>
+      )}
+
+      {!hasMoreMessages &&
+        messages.length > 0 &&
+        !loadingInitialMessages && (
+          <div className="older-messages-loading">
+            No older messages
+          </div>
+        )}
       {messages.length === 0 ? (
         <div className="chat-empty-state">
           <div className="chat-empty-card">

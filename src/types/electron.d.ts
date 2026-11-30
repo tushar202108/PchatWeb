@@ -31,7 +31,15 @@ declare global {
         userId: string,
         conversationId: string
       ) => Promise<any[]>;
-
+      getMessagesPage: (
+        userId: string,
+        conversationId: string,
+        pageSize?: number,
+        before?: { createdAt: number; id: string } | null
+      ) => Promise<{
+        messages: any[];
+        hasMore: boolean;
+      }>;
       getAllMessages: (userId: string) => Promise<any[]>;
 
       deleteConversation: (
