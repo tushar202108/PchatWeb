@@ -78,20 +78,20 @@ export function useChatMessages(options: Options) {
   }, [userEmail]);
 
   const publishPinMessages = useCallback(
-  (messageIds: string[]) => {
-    if (!selected) return;
+    (messageIds: string[]) => {
+      if (!selected) return;
 
-    publish("/app/chat.send", {
-      senderId: userEmail,
-      receiverId: String(selected.username ?? ""),
-      pinMessages: {
-        conversationId: String(selected.id),
-        messageIds,
-      },
-    });
-  },
-  [selected, userEmail, publish]
-);
+      publish("/app/chat.send", {
+        senderId: userEmail,
+        receiverId: String(selected.username ?? ""),
+        pinMessages: {
+          conversationId: String(selected.id),
+          messageIds,
+        },
+      });
+    },
+    [selected, userEmail, publish]
+  );
 
   const sendMessage = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
@@ -151,28 +151,48 @@ export function useChatMessages(options: Options) {
     setAttachments([]);
     setShowEmojiPicker(false);
     setReplyingTo(null);
-    if (text) {
-      publish("/app/chat.send", {
-        messageId,
-        senderId,
-        receiverId,
-        content: text,
-        messageType: "TEXT",
-        attachments: [],
-        ...(replyingTo && {
-          replyTo: {
-            messageId: String(replyingTo.id),
-            senderName: replyingTo.senderName,
-            senderId: replyingTo.senderId,
-            mine: replyingTo.mine,
-          },
-        }),
-          pinMessages: {
-    conversationId,
+    // const isGroup = Boolean(
+    //   selected.isGroup ||
+    //   selected.groupId ||
+    //   selected.id.startsWith("group-")
+    // );
 
-},
-      });
-    }
+   if (text) {
+  const replyTo = replyingTo
+    ? {
+        messageId: String(replyingTo.id),
+        senderName: replyingTo.senderName,
+        senderId: replyingTo.senderId,
+        mine: replyingTo.mine,
+      }
+    : undefined;
+
+  if (selected.isGroup) {
+    publish("/app/group.send", {
+      messageId,
+      senderId,
+      receiverId: String(selected.groupId),
+      receiverName: selected.name,
+      content: text,
+      messageType: "TEXT",
+      attachments: [],
+      ...(replyTo && { replyTo }),
+    });
+  } else {
+    publish("/app/chat.send", {
+      messageId,
+      senderId,
+      receiverId,
+      content: text,
+      messageType: "TEXT",
+      attachments: [],
+      ...(replyTo && { replyTo }),
+      pinMessages: {
+        conversationId,
+      },
+    });
+  }
+}
     if (!filesToUpload.length) return;
 
     try {
@@ -431,5 +451,5 @@ export function useChatMessages(options: Options) {
   );
 
 
-  return { sendMessage, downloadIncomingAttachments, handleRetryAttachment,publishPinMessages };
+  return { sendMessage, downloadIncomingAttachments, handleRetryAttachment, publishPinMessages };
 }

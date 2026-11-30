@@ -219,4 +219,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+     {
+    id: 21,
+    title: "V-0.0.21",
+    date: "Nov 30, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Group message implemented",
+      },
+    ],
+  },
 ];
