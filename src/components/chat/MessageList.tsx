@@ -3,6 +3,7 @@ import {
   Fragment,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import type { CSSProperties } from "react";
 
@@ -53,9 +54,9 @@ export default function MessageList({
     y: number;
   } | null>(null);
   const isRequestingOlderRef = useRef(false);
-  const previousLoadingInitialRef = useRef(false);
-  const previousFirstMessageIdRef = useRef<string | null>(null);
-  const previousMessagesLengthRef = useRef(0);
+  // const previousLoadingInitialRef = useRef(false);
+  // const previousFirstMessageIdRef = useRef<string | null>(null);
+  // const previousMessagesLengthRef = useRef(0);
 
   const previousScrollMetricsRef = useRef<{
     scrollHeight: number;
@@ -64,73 +65,73 @@ export default function MessageList({
 
   const wasAtBottomRef = useRef(true);
   const isSelectionMode = selectedMessageIds.length > 0;
-const autoFillingOlderRef = useRef(false);
+  const autoFillingOlderRef = useRef(false);
+  const [showLatestButton, setShowLatestButton] = useState(false);
 
+  useLayoutEffect(() => {
+    const element = messageListRef.current;
 
-useLayoutEffect(() => {
-  const element = messageListRef.current;
+    if (
+      !element ||
+      loadingInitialMessages ||
+      loadingOlderMessages ||
+      messages.length === 0 ||
+      !hasMoreMessages ||
+      !loadOlderMessages
+    ) {
+      if (!hasMoreMessages) {
+        autoFillingOlderRef.current = false;
+      }
 
-  if (
-    !element ||
-    loadingInitialMessages ||
-    loadingOlderMessages ||
-    messages.length === 0 ||
-    !hasMoreMessages ||
-    !loadOlderMessages
-  ) {
-    if (!hasMoreMessages) {
-      autoFillingOlderRef.current = false;
-    }
-
-    return;
-  }
-
-  const frame = requestAnimationFrame(() => {
-    const currentElement = messageListRef.current;
-
-    if (!currentElement) return;
-
-    // If messages don't fill the container, load another page.
-    const hasScrollableContent =
-      currentElement.scrollHeight >
-      currentElement.clientHeight + 1;
-
-    if (hasScrollableContent) {
-      autoFillingOlderRef.current = false;
       return;
     }
 
-    if (isRequestingOlderRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      const currentElement = messageListRef.current;
 
-    autoFillingOlderRef.current = true;
+      if (!currentElement) return;
 
-    previousScrollMetricsRef.current = {
-      scrollHeight: currentElement.scrollHeight,
-      scrollTop: currentElement.scrollTop,
-    };
+      // If messages don't fill the container, load another page.
+      const hasScrollableContent =
+        currentElement.scrollHeight >
+        currentElement.clientHeight + 1;
 
-    isRequestingOlderRef.current = true;
+      if (hasScrollableContent) {
+        autoFillingOlderRef.current = false;
+        return;
+      }
 
-    void Promise.resolve(loadOlderMessages())
-      .catch((error) => {
-        console.error(
-          "Failed to auto-load older messages:",
-          error
-        );
-      })
-      .finally(() => {
-        isRequestingOlderRef.current = false;
-      });
-  });
+      if (isRequestingOlderRef.current) return;
 
-  return () => cancelAnimationFrame(frame);
-}, [
-  messages,
-  hasMoreMessages,
-  loadingInitialMessages,
-  loadingOlderMessages,
-  loadOlderMessages,
-]);
+      autoFillingOlderRef.current = true;
+
+      previousScrollMetricsRef.current = {
+        scrollHeight: currentElement.scrollHeight,
+        scrollTop: currentElement.scrollTop,
+      };
+
+      isRequestingOlderRef.current = true;
+
+      void Promise.resolve(loadOlderMessages())
+        .catch((error) => {
+          console.error(
+            "Failed to auto-load older messages:",
+            error
+          );
+        })
+        .finally(() => {
+          isRequestingOlderRef.current = false;
+        });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [
+    messages,
+    hasMoreMessages,
+    loadingInitialMessages,
+    loadingOlderMessages,
+    loadOlderMessages,
+  ]);
 
   let previousDate = "";
 
@@ -162,6 +163,9 @@ useLayoutEffect(() => {
 
     wasAtBottomRef.current = distanceFromBottom < 100;
 
+    // Show the latest-message button when scrolled up.
+    setShowLatestButton(distanceFromBottom > 250);
+
     if (
       element.scrollTop <= 80 &&
       hasMoreMessages &&
@@ -185,6 +189,20 @@ useLayoutEffect(() => {
         });
     }
   };
+
+  const scrollToLatestMessage = () => {
+    const element = messageListRef.current;
+    if (!element) return;
+
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: "smooth",
+    });
+
+    wasAtBottomRef.current = true;
+    setShowLatestButton(false);
+  };
+
   return (
     <div
       className={`message-list ${wallpaperUrl ? "has-wallpaper" : ""}`}
@@ -635,6 +653,16 @@ useLayoutEffect(() => {
             </Fragment>
           );
         })
+
+      )}
+      {showLatestButton && (
+        <button
+          type="button"
+          className="scroll-to-latest-button"
+          onClick={scrollToLatestMessage}
+          title="Scroll to latest message"
+          aria-label="Scroll to latest message"
+        />
       )}
     </div>
   );
