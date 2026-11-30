@@ -191,11 +191,23 @@ export default function ChatPage() {
     setExistingOnlineUsers,
     downloadIncomingAttachments,
   });
+  const handleIncomingSocketMessage = useCallback(
+  (received: any) => {
+    if (received?.type === "GROUP_CREATED") {
+      console.log("GROUP_CREATED notification received. Refreshing groups...");
+      void loadMyGroups();
+      return;
+    }
+
+    handleIncomingMessage(received);
+  },
+  [handleIncomingMessage, loadMyGroups]
+);
   useChatSocket({
     connected,
     localDataLoaded,
     subscribe,
-    onIncomingMessage: handleIncomingMessage,
+    onIncomingMessage: handleIncomingSocketMessage,
     onUserStatus: handleUserStatus,
     existingOnlineUser: handleExistingUserStatus,
     userAcknowledge: handleUserAcknowledge,
@@ -250,66 +262,6 @@ export default function ChatPage() {
         );
       });
   }, [messagesByConversation, selected?.id]);
-
-  // const handleMessageDeleted = useCallback(
-  //   (
-  //     messageId: string | number,
-  //     deletedForEveryone: boolean
-  //   ) => {
-  //     if (!selected) return;
-
-  //     const conversationId = selected.id;
-
-  //     const currentMessages =
-  //       messagesByConversation[conversationId] ?? [];
-
-  //     const updatedMessages = deletedForEveryone
-  //       ? currentMessages.map((message) =>
-  //         String(message.id) === String(messageId)
-  //           ? {
-  //             ...message,
-  //             text: "This message was deleted",
-  //             attachments: [],
-  //             deleted: true,
-  //             deletedForEveryone: true,
-  //             deletedAt: Date.now(),
-  //           }
-  //           : message
-  //       )
-  //       : currentMessages.filter(
-  //         (message) =>
-  //           String(message.id) !== String(messageId)
-  //       );
-
-  //     setMessagesByConversation((current) => ({
-  //       ...current,
-  //       [conversationId]: updatedMessages,
-  //     }));
-
-  //     setConversations((current) =>
-  //       current.map((conversation) =>
-  //         conversation.id === conversationId
-  //           ? {
-  //             ...conversation,
-  //             lastMessage:
-  //               updatedMessages.length > 0
-  //                 ? updatedMessages[
-  //                   updatedMessages.length - 1
-  //                 ].text
-  //                 : "",
-  //           }
-  //           : conversation
-  //       )
-  //     );
-  //   },
-  //   [
-  //     selected,
-  //     messagesByConversation,
-  //     setMessagesByConversation,
-  //     setConversations,
-  //   ]
-  // );
-
   const handleMessageDeleted = useCallback(
     (
       messageId: string | number,

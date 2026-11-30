@@ -15,6 +15,7 @@ interface UseChatSocketProps {
   existingOnlineUser?: (status: any) => void;
   userAcknowledge?: (status: any) => void;
   onIncomingGroupMessage?: (status: any) => void;
+  onGroupCreated?: (notification: any) => void;
 }
 
 export const useChatSocket = ({
@@ -24,7 +25,7 @@ export const useChatSocket = ({
   onIncomingMessage,
   onUserStatus,
   existingOnlineUser,
-  userAcknowledge, onIncomingGroupMessage
+  userAcknowledge, onIncomingGroupMessage,onGroupCreated,
 }: UseChatSocketProps) => {
 
   // Keep the latest callbacks without restarting subscriptions.
@@ -32,14 +33,14 @@ export const useChatSocket = ({
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge, onIncomingGroupMessage
+    userAcknowledge, onIncomingGroupMessage, onGroupCreated,
   });
 
   callbacksRef.current = {
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge, onIncomingGroupMessage
+    userAcknowledge, onIncomingGroupMessage,onGroupCreated,
   };
 
   useEffect(() => {
@@ -109,6 +110,28 @@ export const useChatSocket = ({
         }
       }
     );
+    // 6. Group-created notifications
+console.log("Subscribing to notification destination...");
+
+const unsubscribeGroupNotifications = subscribe(
+  "/user/queue/notifications",
+  (message) => {
+    console.log("Notification WebSocket received:", message.body);
+
+    try {
+      const notification = JSON.parse(message.body);
+
+      console.log("Notification type:", notification.type);
+
+      if (notification.type === "GROUP_CREATED") {
+        console.log("Calling loadMyGroups now...");
+        callbacksRef.current.onGroupCreated?.(notification);
+      }
+    } catch (error) {
+      console.error("Group notification error:", error);
+    }
+  }
+);
     return () => {
       console.log("Unsubscribing from chat WebSocket destinations...");
 
@@ -117,6 +140,7 @@ export const useChatSocket = ({
       unsubscribeUserPresence?.();
       unsubscribeAcknowledgements?.();
       unsubscribeGroupMessages?.();
+      unsubscribeGroupNotifications?.();
     };
 
   }, [connected, localDataLoaded, subscribe]);
