@@ -1031,6 +1031,7 @@ export default function ChatPage() {
                   selected={selected}
                   onlineUsers={onlineUsers}
                   messages={messages}
+                  userId={userId}
                   open={detailsOpen}
                   onClose={() => setDetailsOpen(false)}
                   onWallpaperChange={handleWallpaperChange}

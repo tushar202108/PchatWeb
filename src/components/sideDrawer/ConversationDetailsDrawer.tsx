@@ -27,6 +27,7 @@ interface Props {
   onlineUsers: string[];
   open: boolean;
   messages: ChatMessage[];
+  userId: string;
   onClose: () => void;
   onWallpaperChange: (url: string) => void;
 }
@@ -36,6 +37,7 @@ export default function ConversationDetailsDrawer({
   onlineUsers,
   open,
   messages,
+  userId,
   onClose,
   onWallpaperChange,
 }: Props) {
@@ -51,7 +53,7 @@ export default function ConversationDetailsDrawer({
   const peerUserId = selected && !isGroup
     ? selected.id
     : undefined;
-console.log("peerUserId",peerUserId)
+  console.log("peerUserId", peerUserId)
   useEffect(() => {
     let cancelled = false;
 
@@ -176,7 +178,8 @@ console.log("peerUserId",peerUserId)
 
           <SharedConversationContent
             key={selected.id}
-            messages={messages}
+            userId={userId}
+            conversationId={String(selected.id)}
           />
         </div>
       </Drawer>
@@ -205,7 +208,7 @@ console.log("peerUserId",peerUserId)
             justifyContent: "center",
             padding: 0,
           },
-        }as any}
+        } as any}
       >
         {profileImage && (
           <img

@@ -20,11 +20,13 @@ import {
 } from "@ant-design/icons";
 import "../sideDrawer/sideDrawer.css"
 import type { ChatMessage } from "../../types/chats.type";
+import { localChatService } from "../../services/localChatService";
 
 type Attachment = NonNullable<ChatMessage["attachments"]>[number];
 
 interface Props {
-    messages: ChatMessage[];
+    userId: string;
+    conversationId: string;
 }
 
 interface SharedLink {
@@ -68,30 +70,59 @@ const getFileIcon = (file: Attachment) => {
 };
 
 export default function SharedConversationContent({
-    messages,
+    userId,
+    conversationId,
 }: Props) {
-    const [mediaSources, setMediaSources] = useState<Record<string, string>>(
-        {},
-    );
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+    const [mediaSources, setMediaSources] = useState<Record<string, string>>({});
     const [loadingMedia, setLoadingMedia] = useState(false);
     const [showAllMedia, setShowAllMedia] = useState(false);
 
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadSharedMessages = async () => {
+            setMessages([]);
+
+            if (!userId || !conversationId) return;
+
+            try {
+                const savedMessages = await localChatService.getMessages(
+                    userId,
+                    conversationId
+                );
+
+                if (!cancelled) {
+                    setMessages(savedMessages as ChatMessage[]);
+                }
+            } catch (error) {
+                console.error("Failed to load shared conversation messages:", error);
+            }
+        };
+
+        void loadSharedMessages();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [userId, conversationId]);
     const attachments = useMemo(
         () => messages.flatMap((message) => message.attachments ?? []),
-        [messages],
+        [messages]
     );
 
     const media = useMemo(
-        () => attachments.filter((file) => isImage(file) || isVideo(file)),
-        [attachments],
+        () => attachments.filter((file: Attachment) => isImage(file) || isVideo(file)),
+        [attachments]
     );
 
     const documents = useMemo(
-        () => attachments.filter((file) => !isImage(file) && !isVideo(file)),
-        [attachments],
+        () => attachments.filter((file: Attachment) => !isImage(file) && !isVideo(file)),
+        [attachments]
     );
 
-    const links = useMemo<SharedLink[]>(() => {
+    const links = useMemo(() => {
         const foundLinks = messages.flatMap((message) => {
             const matches =
                 message.text?.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? [];
@@ -102,7 +133,7 @@ export default function SharedConversationContent({
         });
 
         return Array.from(
-            new Map(foundLinks.map((item) => [item.url, item])).values(),
+            new Map(foundLinks.map((item) => [item.url, item])).values()
         );
     }, [messages]);
 
@@ -241,7 +272,7 @@ export default function SharedConversationContent({
                 </div>
 
                 <Modal
-                 
+
                     open={showAllMedia}
                     onCancel={() => setShowAllMedia(false)}
                     footer={null}
@@ -270,9 +301,9 @@ export default function SharedConversationContent({
                             display: "flex",
                             flexDirection: "column",
                             overflow: "hidden",
-                        
-                            
-                          
+
+
+
                         },
                         header: {
                             flex: "0 0 56px",

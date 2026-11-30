@@ -14,6 +14,7 @@ interface UseChatSocketProps {
   onUserStatus?: (status: any) => void;
   existingOnlineUser?: (status: any) => void;
   userAcknowledge?: (status: any) => void;
+  onIncomingGroupMessage?: (status: any) => void;
 }
 
 export const useChatSocket = ({
@@ -23,7 +24,7 @@ export const useChatSocket = ({
   onIncomingMessage,
   onUserStatus,
   existingOnlineUser,
-  userAcknowledge,
+  userAcknowledge, onIncomingGroupMessage
 }: UseChatSocketProps) => {
 
   // Keep the latest callbacks without restarting subscriptions.
@@ -31,14 +32,14 @@ export const useChatSocket = ({
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge,
+    userAcknowledge, onIncomingGroupMessage
   });
 
   callbacksRef.current = {
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge,
+    userAcknowledge, onIncomingGroupMessage
   };
 
   useEffect(() => {
@@ -97,6 +98,17 @@ export const useChatSocket = ({
         }
       }
     );
+    const unsubscribeGroupMessages = subscribe(
+      "/user/queue/group",
+      (message) => {
+        try {
+          const received = JSON.parse(message.body);
+          callbacksRef.current.onIncomingGroupMessage?.(received);
+        } catch (error) {
+          console.error("Incoming message error:", error);
+        }
+      }
+    );
     return () => {
       console.log("Unsubscribing from chat WebSocket destinations...");
 
@@ -104,6 +116,7 @@ export const useChatSocket = ({
       unsubscribeTopicPresence?.();
       unsubscribeUserPresence?.();
       unsubscribeAcknowledgements?.();
+      unsubscribeGroupMessages?.();
     };
 
   }, [connected, localDataLoaded, subscribe]);
