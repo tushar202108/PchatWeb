@@ -602,55 +602,124 @@ export const useChatHandlers = ({
         [setMessagesByConversation]
     );
 
-    const sendReadAcknowledgement = useCallback(
-        (conversationId: string) => {
-            const conversationMessages =
-                messagesByConversation[conversationId] ?? [];
+    // const sendReadAcknowledgement = useCallback(
+    //     (conversationId: string) => {
+    //         const conversationMessages =
+    //             messagesByConversation[conversationId] ?? [];
 
-            const unreadMessages = conversationMessages.filter(
-                (message) =>
-                    !message.mine && message.status !== "read"
-            );
+    //         const unreadMessages = conversationMessages.filter(
+    //             (message) =>
+    //                 !message.mine && message.status !== "read"
+    //         );
 
-            const unreadMessageIds = unreadMessages
-                .map((message) => String(message.id))
-                .filter(Boolean);
+    //         const unreadMessageIds = unreadMessages
+    //             .map((message) => String(message.id))
+    //             .filter(Boolean);
 
-            if (!unreadMessageIds.length) return;
+    //         if (!unreadMessageIds.length) return;
 
+    //         const acknowledgements = unreadMessages.map((message) => ({
+    //             messageId: String(message.id),
+    //             senderId: String(message.senderId ?? ""),
+    //         }));
+    //         if (connected) {
+    //             publishReadAcknowledgement(
+    //                 acknowledgements,
+    //                 "READ"
+    //             );
+    //         }
+
+    //         setMessagesByConversation((current) => ({
+    //             ...current,
+    //             [conversationId]: (
+    //                 current[conversationId] ?? []
+    //             ).map((message) =>
+    //                 !message.mine
+    //                     ? { ...message, status: "read" }
+    //                     : message
+    //             ),
+    //         }));
+
+    //         console.log("Read message IDs:", unreadMessageIds);
+    //     },
+    //     [
+    //         messagesByConversation,
+    //         connected,
+    //         publishReadAcknowledgement,
+    //         setMessagesByConversation,
+    //     ]
+    // );
+
+const sendReadAcknowledgement = useCallback(
+    (conversationId: string) => {
+        const conversationMessages =
+            messagesByConversation[conversationId] ?? [];
+
+        const unreadMessages = conversationMessages.filter(
+            (message) =>
+                !message.mine && message.status !== "read"
+        );
+
+        const unreadMessageIds = unreadMessages
+            .map((message) => String(message.id))
+            .filter(Boolean);
+
+        // Publish READ acknowledgement if there are unread messages.
+        if (unreadMessageIds.length > 0 && connected) {
             const acknowledgements = unreadMessages.map((message) => ({
                 messageId: String(message.id),
                 senderId: String(message.senderId ?? ""),
             }));
 
-            if (connected) {
-                publishReadAcknowledgement(
-                    acknowledgements,
-                    "READ"
-                );
-            }
+            publishReadAcknowledgement(
+                acknowledgements,
+                "READ"
+            );
+        }
 
-            setMessagesByConversation((current) => ({
-                ...current,
-                [conversationId]: (
-                    current[conversationId] ?? []
-                ).map((message) =>
-                    !message.mine
-                        ? { ...message, status: "read" }
-                        : message
-                ),
-            }));
+        // Update local message statuses.
+        setMessagesByConversation((current) => ({
+            ...current,
+            [conversationId]: (
+                current[conversationId] ?? []
+            ).map((message) =>
+                !message.mine
+                    ? { ...message, status: "read" }
+                    : message
+            ),
+        }));
 
-            console.log("Read message IDs:", unreadMessageIds);
-        },
-        [
-            messagesByConversation,
-            connected,
-            publishReadAcknowledgement,
-            setMessagesByConversation,
-        ]
-    );
+        // IMPORTANT: Clear ChatSidebar unread badge.
+        setConversations((current) =>
+            current.map((conversation) =>
+                String(conversation.id) === String(conversationId)
+                    ? { ...conversation, unread: 0 }
+                    : conversation
+            )
+        );
 
+        // Keep selected conversation synchronized.
+        setSelected((current: any) =>
+            current &&
+            String(current.id) === String(conversationId)
+                ? { ...current, unread: 0 }
+                : current
+        );
+
+        console.log("Conversation marked as read:", {
+            conversationId,
+            acknowledgedMessageIds: unreadMessageIds,
+        });
+    },
+    [
+        messagesByConversation,
+        connected,
+        publishReadAcknowledgement,
+        setMessagesByConversation,
+        setConversations,
+        setSelected,
+    ]
+);
     return {
         handleExistingUserStatus,
         handleUserStatus,

@@ -204,9 +204,8 @@ export function useChatConversationActions({
       setMobileView("chat");
 
       sendReadAcknowledgement(String(conversation.id));
-
+      
       const conversationId = String(conversation.id);
-
       if (
         !loadedConversationsRef.current.has(conversationId)
       ) {

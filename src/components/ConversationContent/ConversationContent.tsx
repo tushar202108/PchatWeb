@@ -28,11 +28,6 @@ interface Props {
     userId: string;
     conversationId: string;
 }
-
-interface SharedLink {
-    url: string;
-}
-
 const { Text } = Typography;
 
 const getFileKey = (file: Attachment) =>

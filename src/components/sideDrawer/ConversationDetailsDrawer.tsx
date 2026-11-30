@@ -36,7 +36,7 @@ export default function ConversationDetailsDrawer({
   selected,
   onlineUsers,
   open,
-  messages,
+  // messages,
   userId,
   onClose,
   onWallpaperChange,
