@@ -660,11 +660,7 @@ if (!appIcon.isEmpty()) {
     mainWindow = null;
   });
 }
-console.log("[MAIN] Loaded main file:", __filename);
-
 ipcMain.handle("view-once:set-protection", (_event, enabled) => {
-  console.log("[MAIN] View Once protection IPC received:", enabled);
-
   if (!mainWindow || mainWindow.isDestroyed()) {
     console.warn("[MAIN] Main window is unavailable");
     return false;
@@ -674,8 +670,6 @@ ipcMain.handle("view-once:set-protection", (_event, enabled) => {
 
   return mainWindow.isContentProtected();
 });
-
-console.log("[MAIN] View Once IPC handler registered");
 // --------------------------------------------------
 // APP LIFECYCLE
 // --------------------------------------------------
