@@ -32,6 +32,7 @@ import { getChatCelebration, getDateKey, getDateLabel, getMessageDate, getMessag
 import React from "react";
 export default function MessageList({
   messages,
+  isGroup = false,
   onDeleteMessageEveryOne,
   wallpaperUrl,
   selectedMessageIds,
@@ -74,56 +75,56 @@ export default function MessageList({
   const celebrationCounterRef = useRef(0);
   const observedInitialLoadingRef = useRef(false);
 
- useEffect(() => {
-  if (loadingInitialMessages) {
-    observedInitialLoadingRef.current = true;
-    return;
-  }
-
-  // Don't animate messages restored from local storage.
-  if (!initializedMessageScanRef.current) {
-    if (observedInitialLoadingRef.current || messages.length > 0) {
-      messages.forEach((message) => {
-        seenMessageIdsRef.current.add(
-          String(message.id ?? "")
-        );
-      });
-    }
-
-    initializedMessageScanRef.current = true;
-    return;
-  }
-
-  messages.forEach((message) => {
-    const messageId = String(message.id ?? "");
-
-    if (!messageId || seenMessageIdsRef.current.has(messageId)) {
+  useEffect(() => {
+    if (loadingInitialMessages) {
+      observedInitialLoadingRef.current = true;
       return;
     }
 
-    seenMessageIdsRef.current.add(messageId);
+    // Don't animate messages restored from local storage.
+    if (!initializedMessageScanRef.current) {
+      if (observedInitialLoadingRef.current || messages.length > 0) {
+        messages.forEach((message) => {
+          seenMessageIdsRef.current.add(
+            String(message.id ?? "")
+          );
+        });
+      }
 
-    if (message.deleted || message.deletedForEveryone) return;
-
-    // Your message content may be stored as text or content.
-    const messageText = String(
-      (message as any).text ??
-      (message as any).content ??
-      ""
-    );
-
-    const item = getChatCelebration(messageText);
-
-    if (item) {
-      celebrationCounterRef.current += 1;
-
-      setCelebration({
-        item,
-        key: celebrationCounterRef.current,
-      });
+      initializedMessageScanRef.current = true;
+      return;
     }
-  });
-}, [messages, loadingInitialMessages]);
+
+    messages.forEach((message) => {
+      const messageId = String(message.id ?? "");
+
+      if (!messageId || seenMessageIdsRef.current.has(messageId)) {
+        return;
+      }
+
+      seenMessageIdsRef.current.add(messageId);
+
+      if (message.deleted || message.deletedForEveryone) return;
+
+      // Your message content may be stored as text or content.
+      const messageText = String(
+        (message as any).text ??
+        (message as any).content ??
+        ""
+      );
+
+      const item = getChatCelebration(messageText);
+
+      if (item) {
+        celebrationCounterRef.current += 1;
+
+        setCelebration({
+          item,
+          key: celebrationCounterRef.current,
+        });
+      }
+    });
+  }, [messages, loadingInitialMessages]);
 
   // Remove the celebration after 1.5 seconds.
   useEffect(() => {
@@ -280,36 +281,36 @@ export default function MessageList({
       style={wallpaperStyle}
     >
       {celebration && (
-  <div
-    key={celebration.key}
-    className="chat-celebration-overlay"
-    aria-hidden="true"
-  >
-    {Array.from({ length: 18 }).map((_, index) => (
-      <span
-        key={`${celebration.key}-${index}`}
-        className="chat-celebration-particle"
-        style={{
-          left: `${5 + Math.random() * 90}%`,
-          top: `${10 + Math.random() * 80}%`,
-          animationDelay: `${Math.random() * 250}ms`,
-          animationDuration: `${1.2 + Math.random() * 0.5}s`,
-          "--move-x": `${-100 + Math.random() * 200}px`,
-          "--rotate": `${-90 + Math.random() * 180}deg`,
-          "--particle-size": `${45 + Math.random() * 65}px`,
-        } as React.CSSProperties}
-      >
-        {celebration.item.image ? (
-          <img src={celebration.item.image} alt="" className="celebration-media" />
-        ) : celebration.item.gif ? (
-          <img src={celebration.item.gif} alt="" className="celebration-media" />
-        ) : (
-          celebration.item.emoji
-        )}
-      </span>
-    ))}
-  </div>
-)}
+        <div
+          key={celebration.key}
+          className="chat-celebration-overlay"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 40 }).map((_, index) => (
+            <span
+              key={`${celebration.key}-${index}`}
+              className="chat-celebration-particle"
+              style={{
+                left: `${5 + Math.random() * 90}%`,
+                top: `${10 + Math.random() * 80}%`,
+                animationDelay: `${Math.random() * 250}ms`,
+                animationDuration: `${1.2 + Math.random() * 0.5}s`,
+                "--move-x": `${-100 + Math.random() * 200}px`,
+                "--rotate": `${-90 + Math.random() * 180}deg`,
+                "--particle-size": `${45 + Math.random() * 65}px`,
+              } as React.CSSProperties}
+            >
+              {celebration.item.image ? (
+                <img src={celebration.item.image} alt="" className="celebration-media" />
+              ) : celebration.item.gif ? (
+                <img src={celebration.item.gif} alt="" className="celebration-media" />
+              ) : (
+                celebration.item.emoji
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       {loadingInitialMessages && (
         <div className="older-messages-loading">
           Loading messages...
@@ -354,6 +355,7 @@ export default function MessageList({
         </div>
       ) : (
         messages.map((message) => {
+
           const messageDate = getMessageDate(message.createdAt);
 
           const dateKey = messageDate
@@ -589,6 +591,11 @@ export default function MessageList({
                     </div>
                   ) : (
                     <>
+                      {isGroup && !message.mine && (
+                        <div className="message-sender-name">
+                          {message.senderName || message.senderId || "Group member"}
+                        </div>
+                      )}
                       {message.forwarded && (
                         <div className="message-forwarded-label">
                           <ForwardOutlined />

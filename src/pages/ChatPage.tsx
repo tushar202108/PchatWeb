@@ -205,11 +205,19 @@ export default function ChatPage() {
     },
     [handleIncomingMessage, loadMyGroups]
   );
+    const handleIncomingGroupMessage = useCallback(
+    (received: any) => {
+      console.log("🔥 GROUP MESSAGE RECEIVED:", received);
+      handleIncomingMessage(received);
+    },
+    [handleIncomingMessage]
+  );
   useChatSocket({
     connected,
     localDataLoaded,
     subscribe,
     onIncomingMessage: handleIncomingSocketMessage,
+    onIncomingGroupMessage: handleIncomingGroupMessage,
     onUserStatus: handleUserStatus,
     existingOnlineUser: handleExistingUserStatus,
     userAcknowledge: handleUserAcknowledge,
@@ -908,6 +916,7 @@ export default function ChatPage() {
                 <div className="chat-message-content">
                   <MessageList
                     key={String(selected.id)}
+                    isGroup={Boolean(selected.isGroup)}
                     messages={messages}
                     conversationImages={conversationImages}
                     onDeleteMessageEveryOne={handleDeleteMessage}

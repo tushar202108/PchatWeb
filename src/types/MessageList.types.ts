@@ -29,6 +29,7 @@ export interface Props {
         messageId: string,
         senderId: string
     ) => void;
+    isGroup?: boolean;
 }
 
 export function getMessageDate(

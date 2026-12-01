@@ -328,23 +328,48 @@ export const useChatHandlers = ({
                 return;
             }
 
-            const existingConversation = conversationsRef.current.find(
-                (item) =>
-                    String(item.username ?? "").trim().toLowerCase() ===
-                    senderId.toLowerCase() ||
-                    String(item.id).toLowerCase() === senderId.toLowerCase()
+            const groupId = String(received.groupId ?? "").trim();
+            const isGroupMessage = Boolean(groupId);
+
+            const existingConversation = isGroupMessage
+                ? conversationsRef.current.find(
+                    (item) =>
+                        item.isGroup &&
+                        (
+                            String(item.groupId ?? "") === groupId ||
+                            String(item.id ?? "") === groupId
+                        )
+                )
+                : conversationsRef.current.find(
+                    (item) =>
+                        String(item.username ?? "").trim().toLowerCase() ===
+                        senderId.toLowerCase() ||
+                        String(item.id).toLowerCase() === senderId.toLowerCase()
+                );
+
+            const conversation = existingConversation ?? (
+                isGroupMessage
+                    ? {
+                        id: groupId,
+                        groupId,
+                        isGroup: true,
+                        name: received.groupName || "Group",
+                        lastMessage: "",
+                        unread: 0,
+                    }
+                    : {
+                        id: `incoming-${senderId.toLowerCase()}`,
+                        name: received.senderName || senderId,
+                        username: senderId,
+                        lastMessage: "",
+                        unread: 0,
+                    }
             );
 
-            const conversation = existingConversation ?? {
-                id: `incoming-${senderId.toLowerCase()}`,
-                name: received.senderName || senderId,
-                username: senderId,
-                lastMessage: "",
-                unread: 0,
-            };
-
-            const conversationId = conversation.id;
-
+            const conversationId = String(conversation.id);
+            if (!isGroupMessage && senderId.toLowerCase() === currentUserId) {
+                return;
+            }
             const isConversationOpen =
                 selectedRef.current?.id === conversationId;
 
@@ -402,8 +427,8 @@ export const useChatHandlers = ({
                 status: isConversationOpen ? "read" : "delivered",
                 attachments: downloadedAttachments,
                 viewOnce: isViewOnce,
-                createdAt: received.sentAt
-                    ? new Date(received.sentAt).getTime()
+                createdAt: received.timestamp || received.sentAt
+                    ? new Date(received.timestamp || received.sentAt).getTime()
                     : Date.now(),
                 forwarded: received.forwarded === true,
 

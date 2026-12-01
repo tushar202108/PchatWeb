@@ -2992,3 +2992,23 @@ textarea {
     transform: translate(calc(var(--move-x) * 1.5), -180px) scale(0.5) rotate(var(--rotate));
   }
 }
+/* Group sender name */
+.message-sender-name {
+  display: block;
+  width: 100%;
+  margin-bottom: 5px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.2px;
+}
+
+.message-bubble.theirs .message-sender-name {
+  text-align: left;
+}
+
+.message-bubble.mine .message-sender-name {
+  text-align: right;
+}

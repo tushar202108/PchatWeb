@@ -182,6 +182,8 @@ export function useChatMessages(options: Options) {
       id: messageId,
       text,
       mine: true,
+      senderId: userEmail,
+      senderName: userEmail,
       status: "sent",
       attachments: pendingAttachments,
       createdAt: now,
