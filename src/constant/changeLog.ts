@@ -274,4 +274,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 26,
+    title: "V-0.0.26",
+    date: "Dec 01, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Theme feature increase",
+      },
+    ],
+  },
 ];
