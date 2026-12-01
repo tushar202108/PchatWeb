@@ -1,7 +1,12 @@
+
 import React, { useEffect, useState } from "react";
+import { Modal, Spin } from "antd";
+import {
+  EyeInvisibleOutlined,
+  EyeOutlined,
+} from "@ant-design/icons";
 
 import type {
-  // AttachmentItem,
   MessageAttachmentProps,
 } from "../../types/attachment.types";
 
@@ -12,6 +17,8 @@ import {
   isVideoAttachment,
   loadAttachmentUrl,
 } from "../../utils/attachment.utils";
+
+import { chatService } from "../../services/chatService";
 
 import ImageAttachment from "./ImageAttachment/ImageAttachment";
 import VideoAttachment from "./VideoAttachment/VideoAttchment";
@@ -25,33 +32,64 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
   attachments,
   moreCount = 0,
   onRetry,
+   messageId,
+  senderId,
+  canOpenViewOnce = true,
+  onViewOnceOpened, 
 }) => {
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [loading, setLoading] = useState(false);
-
   const attachment = getAttachment(file);
+
   const fileName = attachment.name || "Attachment";
-console.log("AUDIO ATTACHMENT DEBUG", {
-  name: attachment.name,
-  type: attachment.type,
-  storageKey: attachment.storageKey,
-  // previewUrl: url?.substring(0, 100),
-});
+
+  const isViewOnce =
+    attachment.viewOnce === true ||
+    (file as any)?.viewOnce === true ||
+    (file as any)?.file?.viewOnce === true;
+
   const image = isImageAttachment(file);
   const video = isVideoAttachment(file);
   const audio = isAudioAttachment(file);
 
-  // Load attachment preview.
+  const viewOnceKey = `view-once-${
+    (attachment as any).fileId ?? attachment.id ?? ""
+  }`;
+
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const [viewOnceUrl, setViewOnceUrl] = useState("");
+  const [viewOnceLoading, setViewOnceLoading] = useState(false);
+
+  const [viewOnceOpened, setViewOnceOpened] = useState(() => {
+    return (
+      viewOnceKey !== "view-once-" &&
+      localStorage.getItem(viewOnceKey) === "opened"
+    );
+  });
+  useEffect(() => {
+  if (attachment.viewOnceStatus === "opened") {
+    setViewOnceOpened(true);
+  }
+}, [attachment.viewOnceStatus]);
+
+  // Normal attachments only.
   useEffect(() => {
     let active = true;
     let objectUrl = "";
 
     const load = async () => {
+      if (isViewOnce) {
+        setPreviewUrl("");
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
         setPreviewUrl("");
 
         const url = await loadAttachmentUrl(file);
+
         if (
           url.startsWith("blob:") &&
           (attachment.file instanceof Blob || file instanceof Blob)
@@ -68,40 +106,167 @@ console.log("AUDIO ATTACHMENT DEBUG", {
           error
         );
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
-    load();
+    void load();
 
     return () => {
       active = false;
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [file]);
+  }, [file, isViewOnce]);
+
+  // Open View Once media.
+// Open View Once media.
+const handleOpenViewOnce = async () => {
+  console.log("VIEW ONCE CLICKED", {
+    isViewOnce,
+    canOpenViewOnce,
+    messageId,
+    senderId,
+    callbackAvailable: typeof onViewOnceOpened === "function",
+  });
+
+  if (
+    !isViewOnce ||
+    !canOpenViewOnce ||
+    viewOnceOpened ||
+    viewOnceLoading
+  ) {
+    console.warn("View Once opening blocked");
+    return;
+  }
+
+  const downloadUrl = (attachment as any).downloadUrl;
+
+  if (!downloadUrl) {
+    console.error("View Once download URL missing:", attachment);
+    return;
+  }
+
+  try {
+    setViewOnceLoading(true);
+
+    const blob = await chatService.downloadAttachment(downloadUrl);
+    const objectUrl = URL.createObjectURL(blob);
+
+    setViewOnceUrl(objectUrl);
+
+    if (!messageId || !senderId) {
+      console.error("Cannot send OPENED: missing messageId or senderId", {
+        messageId,
+        senderId,
+      });
+      return;
+    }
+
+    if (typeof onViewOnceOpened !== "function") {
+      console.error("Cannot send OPENED: callback is not connected");
+      return;
+    }
+    onViewOnceOpened(messageId, senderId);
+  } catch (error) {
+    console.error("Unable to open View Once media:", error);
+  } finally {
+    setViewOnceLoading(false);
+  }
+};
+  // Closing consumes the local View Once state.
+  const closeViewOnce = () => {
+    if (viewOnceUrl) {
+      URL.revokeObjectURL(viewOnceUrl);
+    }
+
+    setViewOnceUrl("");
+    setViewOnceOpened(true);
+
+    if (viewOnceKey !== "view-once-") {
+      localStorage.setItem(viewOnceKey, "opened");
+    }
+  };
+
+  // View Once placeholder.
+  if (isViewOnce && (image || video)) {
+    return (
+      <>
+        <button
+          type="button"
+          className={`view-once-attachment ${
+            viewOnceOpened ? "view-once-opened" : ""
+          }`}
+          onClick={handleOpenViewOnce}
+          disabled={viewOnceOpened || viewOnceLoading}
+          title={
+            viewOnceOpened
+              ? "This media has already been opened"
+              : "Open View Once media"
+          }
+        >
+          <span className="view-once-attachment-icon">
+            {viewOnceOpened ? (
+              <EyeInvisibleOutlined />
+            ) : (
+              <EyeOutlined />
+            )}
+          </span>
+
+          <span className="view-once-attachment-info">
+            <strong>
+              {viewOnceOpened ? "Opened" : "View Once"}
+            </strong>
+            <span>
+              {viewOnceOpened
+                ? "This media can no longer be opened"
+                : viewOnceLoading
+                  ? "Opening media..."
+                  : "Tap to view photo or video"}
+            </span>
+          </span>
+
+          {viewOnceLoading && <Spin size="small" />}
+        </button>
+
+        <Modal
+          open={Boolean(viewOnceUrl)}
+          onCancel={closeViewOnce}
+          footer={null}
+          centered
+          width="auto"
+          destroyOnHidden
+          closable
+          className="view-once-modal"
+        >
+          {image ? (
+            <img
+              src={viewOnceUrl}
+              alt="View Once"
+              className="view-once-modal-media"
+              onContextMenu={(event) => event.preventDefault()}
+              draggable={false}
+            />
+          ) : (
+            <video
+              src={viewOnceUrl}
+              className="view-once-modal-media"
+              controls
+              autoPlay
+              playsInline
+              controlsList="nodownload"
+              onContextMenu={(event) => event.preventDefault()}
+            />
+          )}
+        </Modal>
+      </>
+    );
+  }
 
   if (loading && !previewUrl) {
     return <div>Loading {fileName}...</div>;
   }
 
-  // IMAGE
   if (image && previewUrl) {
- console.log("GROUP ATTACHMENT URL DETAILS", {
-  file,
-  keys: Object.keys(file),
-  normalized: getAttachment(file),
-  normalizedKeys: Object.keys(getAttachment(file)),
-  url: (file as any).url,
-  fileUrl: (file as any).fileUrl,
-  downloadUrl: (file as any).downloadUrl,
-  storageKey: (file as any).storageKey,
-  previewUrl: (file as any).previewUrl,
-});
     return (
       <ImageAttachment
         file={file}
@@ -113,7 +278,6 @@ console.log("AUDIO ATTACHMENT DEBUG", {
     );
   }
 
-  // VIDEO
   if (video && previewUrl) {
     return (
       <VideoAttachment
@@ -124,7 +288,6 @@ console.log("AUDIO ATTACHMENT DEBUG", {
     );
   }
 
-  // AUDIO
   if (audio) {
     return (
       <AudioAttachment
@@ -135,7 +298,6 @@ console.log("AUDIO ATTACHMENT DEBUG", {
     );
   }
 
-  // OTHER FILES OR FAILED IMAGE/VIDEO PREVIEWS
   return (
     <FileAttachment
       file={file}

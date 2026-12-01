@@ -641,3 +641,89 @@ textarea.ant-input.chat-message-input::-webkit-scrollbar-thumb:hover {
 .composer-reply-close:hover {
   color: #ef4444 !important;
 }
+
+
+.view-once-attachment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 260px;
+  max-width: 100%;
+  min-height: 76px;
+  padding: 13px 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.view-once-attachment:hover:not(:disabled) {
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+
+.view-once-attachment:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.view-once-attachment-icon {
+  display: flex;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 21px;
+}
+
+.view-once-attachment-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.view-once-attachment-info strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.view-once-attachment-info span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.view-once-opened .view-once-attachment-icon {
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.view-once-modal .ant-modal-content {
+  background: #111827;
+  padding: 12px;
+}
+
+.view-once-modal .ant-modal-close {
+  color: #fff;
+}
+
+.view-once-modal-media {
+  display: block;
+  max-width: min(80vw, 900px);
+  max-height: 78vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: auto;
+  user-select: none;
+}
+

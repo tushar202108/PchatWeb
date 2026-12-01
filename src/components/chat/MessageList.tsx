@@ -47,6 +47,7 @@ export default function MessageList({
   hasMoreMessages = false,
   loadingOlderMessages = false,
   loadingInitialMessages = false,
+  onViewOnceOpened
 }: Props) {
   const messageListRef = useRef<HTMLDivElement>(null);
   const swipeStartRef = useRef<{
@@ -269,12 +270,18 @@ export default function MessageList({
 
           const allAttachments = message.attachments ?? [];
 
+          // Normal images only. View Once images must not enter the image grid.
           const imageAttachments = allAttachments.filter(
-            isImageFile
+            (file) =>
+              isImageFile(file) &&
+              getAttachment(file).viewOnce !== true
           );
 
+          // View Once images, videos, and other attachments.
           const otherAttachments = allAttachments.filter(
-            (file) => !isImageFile(file)
+            (file) =>
+              !isImageFile(file) ||
+              getAttachment(file).viewOnce === true
           );
 
           // Failed images: one retry button for the entire image grid.
@@ -578,6 +585,10 @@ export default function MessageList({
                                 <MessageAttachment
                                   file={file}
                                   attachments={imageAttachments}
+                                  messageId={String(message.id)}
+                                  senderId={String(message.senderId ?? "")}
+                                  canOpenViewOnce={!message.mine}
+                                  onViewOnceOpened={onViewOnceOpened}
                                   moreCount={
                                     index === 3 ? remainingImages : 0
                                   }
@@ -609,6 +620,10 @@ export default function MessageList({
                         <MessageAttachment
                           key={file.id || `${file.name}-other-${index}`}
                           file={file}
+                          messageId={String(message.id)}
+                          senderId={String(message.senderId ?? "")}
+                          canOpenViewOnce={!message.mine}
+                          onViewOnceOpened={onViewOnceOpened}
                           onRetry={(failedFile) => {
                             onRetryAttachment?.(
                               [failedFile as RetryAttachment],

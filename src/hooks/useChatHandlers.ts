@@ -358,19 +358,29 @@ export const useChatHandlers = ({
                 return;
             }
 
+
             let downloadedAttachments: any[] = [];
 
-            if (
+            const isAttachmentMessage =
                 received.messageType === "ATTACHMENT" ||
                 received.messageType === "FILE" ||
-                received.file ||
-                received.attachments?.length
-            ) {
+                !!received.file ||
+                !!received.attachments?.length;
+
+            if (isAttachmentMessage) {
                 downloadedAttachments = await downloadIncomingAttachments(
                     received,
                     conversationId
                 );
             }
+
+            const isViewOnce =
+                received.viewOnce === true ||
+                received.file?.viewOnce === true ||
+                downloadedAttachments.some(
+                    (attachment: any) => attachment.viewOnce === true
+                );
+
             const replyMessageId = String(
                 received.replyTo?.messageId ??
                 received.replyToMessageId ??
@@ -391,27 +401,22 @@ export const useChatHandlers = ({
                 senderName: received.senderName || conversation.name,
                 status: isConversationOpen ? "read" : "delivered",
                 attachments: downloadedAttachments,
+                viewOnce: isViewOnce,
                 createdAt: received.sentAt
                     ? new Date(received.sentAt).getTime()
                     : Date.now(),
                 forwarded: received.forwarded === true,
 
-                // Reply information
-
                 ...(replyMessageId && {
                     replyTo: {
                         messageId: replyMessageId,
-
                         senderName:
                             originalReplyMessage?.senderName ??
                             received.replyTo?.senderName ??
                             "Message",
-
                         senderId:
                             originalReplyMessage?.senderId ??
                             received.replyTo?.senderId,
-
-                        // Use the original message's ownership from this user's perspective.
                         mine: originalReplyMessage
                             ? Boolean(originalReplyMessage.mine)
                             : String(received.replyTo?.senderId ?? "")
@@ -420,7 +425,6 @@ export const useChatHandlers = ({
                     },
                 }),
             };
-
             setMessagesByConversation((current) => {
                 const existingMessages = current[conversationId] ?? [];
 
@@ -538,26 +542,29 @@ export const useChatHandlers = ({
         ]
     );
 
+
     const handleUserAcknowledge = useCallback(
         (ack: any) => {
-            console.log("Message acknowledgement:", ack);
+            console.log("Message acknowledgement received:", ack);
 
             const acknowledgements = Array.isArray(ack) ? ack : [ack];
 
             const statusMap = new Map<
                 string,
-                "delivered" | "read"
+                "delivered" | "read" | "opened"
             >();
 
-            acknowledgements.forEach((item) => {
+            acknowledgements.forEach((item: any) => {
                 const status = String(item.status ?? "").toUpperCase();
 
                 const newStatus =
-                    status === "READ"
-                        ? "read"
-                        : status === "DELIVERED"
-                            ? "delivered"
-                            : null;
+                    status === "OPENED"
+                        ? "opened"
+                        : status === "READ"
+                            ? "read"
+                            : status === "DELIVERED"
+                                ? "delivered"
+                                : null;
 
                 if (!newStatus) return;
 
@@ -571,35 +578,86 @@ export const useChatHandlers = ({
 
             if (!statusMap.size) return;
 
-            setMessagesByConversation((current) => {
-                const updated = { ...current };
+            setMessagesByConversation((previous: any) => {
+                const updated: any = {};
 
-                Object.keys(updated).forEach((conversationId) => {
-                    updated[conversationId] = updated[conversationId].map(
-                        (message) => {
-                            if (!message.mine) return message;
-
-                            const newStatus = statusMap.get(
-                                String(message.id)
+                Object.entries(previous).forEach(
+                    ([conversationId, messages]: [string, any]) => {
+                        updated[conversationId] = messages.map((message: any) => {
+                            const messageId = String(
+                                message.id ?? message.messageId ?? ""
                             );
+
+                            const newStatus = statusMap.get(messageId);
 
                             if (!newStatus) return message;
 
-                            // Never downgrade READ to DELIVERED.
-                            if (message.status === "read") return message;
+                            if (newStatus === "opened") {
+                                const updatedAttachments = (message.attachments ?? []).map(
+                                    (attachment: any) =>
+                                        attachment.viewOnce === true
+                                            ? {
+                                                ...attachment,
+                                                viewOnceStatus: "opened",
+                                            }
+                                            : attachment
+                                );
+
+                                const updatedMessage = {
+                                    ...message,
+                                    attachments: updatedAttachments,
+                                    viewOnceStatus: "opened",
+                                };
+
+                                void localChatService.updateMessage(
+                                    String(user?.email ?? ""),
+                                    conversationId,
+                                    messageId,
+                                    {
+                                        attachments: updatedAttachments,
+                                        viewOnceStatus: "opened",
+                                    }
+                                ).catch((error) => {
+                                    console.error(
+                                        "Failed to save View Once opened status:",
+                                        error
+                                    );
+                                });
+
+                                return updatedMessage;
+                            }
 
                             return {
                                 ...message,
                                 status: newStatus,
                             };
-                        }
-                    );
-                });
+                        });
+                    }
+                );
 
                 return updated;
             });
         },
-        [setMessagesByConversation]
+        [setMessagesByConversation, user?.email]
+    );
+    const publishViewOnceOpened = useCallback(
+        (messageId: string, senderId: string) => {
+            const payload = [
+                {
+                    messageId,
+                    status: "OPENED",
+                    readerId: String(user?.email ?? ""),
+                    senderId,
+                },
+            ];
+            if (!connected) {
+                console.error("WebSocket is disconnected. OPENED not sent.");
+                return;
+            }
+            publish("/app/messages.ack", payload);
+
+        },
+        [connected, publish, user?.email]
     );
 
     // const sendReadAcknowledgement = useCallback(
@@ -650,82 +708,82 @@ export const useChatHandlers = ({
     //     ]
     // );
 
-const sendReadAcknowledgement = useCallback(
-    (conversationId: string) => {
-        const conversationMessages =
-            messagesByConversation[conversationId] ?? [];
+    const sendReadAcknowledgement = useCallback(
+        (conversationId: string) => {
+            const conversationMessages =
+                messagesByConversation[conversationId] ?? [];
 
-        const unreadMessages = conversationMessages.filter(
-            (message) =>
-                !message.mine && message.status !== "read"
-        );
+            const unreadMessages = conversationMessages.filter(
+                (message) =>
+                    !message.mine && message.status !== "read"
+            );
 
-        const unreadMessageIds = unreadMessages
-            .map((message) => String(message.id))
-            .filter(Boolean);
+            const unreadMessageIds = unreadMessages
+                .map((message) => String(message.id))
+                .filter(Boolean);
 
-        // Publish READ acknowledgement if there are unread messages.
-        if (unreadMessageIds.length > 0 && connected) {
-            const acknowledgements = unreadMessages.map((message) => ({
-                messageId: String(message.id),
-                senderId: String(message.senderId ?? ""),
+            // Publish READ acknowledgement if there are unread messages.
+            if (unreadMessageIds.length > 0 && connected) {
+                const acknowledgements = unreadMessages.map((message) => ({
+                    messageId: String(message.id),
+                    senderId: String(message.senderId ?? ""),
+                }));
+
+                publishReadAcknowledgement(
+                    acknowledgements,
+                    "READ"
+                );
+            }
+
+            // Update local message statuses.
+            setMessagesByConversation((current) => ({
+                ...current,
+                [conversationId]: (
+                    current[conversationId] ?? []
+                ).map((message) =>
+                    !message.mine
+                        ? { ...message, status: "read" }
+                        : message
+                ),
             }));
 
-            publishReadAcknowledgement(
-                acknowledgements,
-                "READ"
+            // IMPORTANT: Clear ChatSidebar unread badge.
+            setConversations((current) =>
+                current.map((conversation) =>
+                    String(conversation.id) === String(conversationId)
+                        ? { ...conversation, unread: 0 }
+                        : conversation
+                )
             );
-        }
 
-        // Update local message statuses.
-        setMessagesByConversation((current) => ({
-            ...current,
-            [conversationId]: (
-                current[conversationId] ?? []
-            ).map((message) =>
-                !message.mine
-                    ? { ...message, status: "read" }
-                    : message
-            ),
-        }));
+            // Keep selected conversation synchronized.
+            setSelected((current: any) =>
+                current &&
+                    String(current.id) === String(conversationId)
+                    ? { ...current, unread: 0 }
+                    : current
+            );
 
-        // IMPORTANT: Clear ChatSidebar unread badge.
-        setConversations((current) =>
-            current.map((conversation) =>
-                String(conversation.id) === String(conversationId)
-                    ? { ...conversation, unread: 0 }
-                    : conversation
-            )
-        );
-
-        // Keep selected conversation synchronized.
-        setSelected((current: any) =>
-            current &&
-            String(current.id) === String(conversationId)
-                ? { ...current, unread: 0 }
-                : current
-        );
-
-        console.log("Conversation marked as read:", {
-            conversationId,
-            acknowledgedMessageIds: unreadMessageIds,
-        });
-    },
-    [
-        messagesByConversation,
-        connected,
-        publishReadAcknowledgement,
-        setMessagesByConversation,
-        setConversations,
-        setSelected,
-    ]
-);
+            console.log("Conversation marked as read:", {
+                conversationId,
+                acknowledgedMessageIds: unreadMessageIds,
+            });
+        },
+        [
+            messagesByConversation,
+            connected,
+            publishReadAcknowledgement,
+            setMessagesByConversation,
+            setConversations,
+            setSelected,
+        ]
+    );
     return {
         handleExistingUserStatus,
         handleUserStatus,
         publishReadAcknowledgement,
         handleIncomingMessage,
         handleUserAcknowledge,
-        sendReadAcknowledgement,
+        sendReadAcknowledgement, publishViewOnceOpened
     };
 };

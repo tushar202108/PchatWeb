@@ -69,6 +69,7 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const userId = String(user?.id ?? "");
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [viewOnce, setViewOnce] = useState(false);
   const userEmail = String(user?.email ?? "");
   const {
     conversations,
@@ -169,7 +170,8 @@ export default function ChatPage() {
     setConversations,
     publish,
     replyingTo,
-    setReplyingTo,
+    setReplyingTo, viewOnce,
+    setViewOnce,
   });
 
   const {
@@ -177,7 +179,7 @@ export default function ChatPage() {
     handleUserStatus,
     handleIncomingMessage,
     handleUserAcknowledge,
-    sendReadAcknowledgement,
+    sendReadAcknowledgement, publishViewOnceOpened,
   } = useChatHandlers({
     user,
     connected,
@@ -192,17 +194,17 @@ export default function ChatPage() {
     downloadIncomingAttachments,
   });
   const handleIncomingSocketMessage = useCallback(
-  (received: any) => {
-    if (received?.type === "GROUP_CREATED") {
-      console.log("GROUP_CREATED notification received. Refreshing groups...");
-      void loadMyGroups();
-      return;
-    }
+    (received: any) => {
+      if (received?.type === "GROUP_CREATED") {
+        console.log("GROUP_CREATED notification received. Refreshing groups...");
+        void loadMyGroups();
+        return;
+      }
 
-    handleIncomingMessage(received);
-  },
-  [handleIncomingMessage, loadMyGroups]
-);
+      handleIncomingMessage(received);
+    },
+    [handleIncomingMessage, loadMyGroups]
+  );
   useChatSocket({
     connected,
     localDataLoaded,
@@ -924,6 +926,7 @@ export default function ChatPage() {
                     hasMoreMessages={hasMoreMessages}
                     loadingInitialMessages={loadingInitialMessages}
                     loadingOlderMessages={loadingOlderMessages}
+                    onViewOnceOpened={publishViewOnceOpened}
                   />
                 </div>
 
@@ -975,6 +978,8 @@ export default function ChatPage() {
                 onSend={() => void sendMessage()}
                 placeholder={sys.sys.chat.messagePlaceholder}
                 sendLabel={sys.sys.chat.send}
+                viewOnce={viewOnce}
+                onViewOnceChange={setViewOnce}
               />
 
               {/* Individual conversation details */}

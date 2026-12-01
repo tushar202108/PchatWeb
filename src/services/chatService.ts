@@ -58,22 +58,23 @@ export const chatService = {
     receiverId: string,
     file: File,
     messageId: string,
-    onProgress?: (progress: number) => void
+    onProgress?: (progress: number) => void,
+      viewOnce: boolean = false
   ) {
     const formData = new FormData();
 
     formData.append("file", file, file.name);
     formData.append("receiverId", receiverId);
     formData.append("messageId", messageId);
-
+  formData.append("viewOnce", String(viewOnce));
     const { data } = await axiosService.post(
       API.sendAttachment,
       formData,
       {
         timeout: 120000,
-            headers: {
-        "Content-Type": undefined,
-      },
+        headers: {
+          "Content-Type": undefined,
+        },
         onUploadProgress: (event) => {
           if (event.total) {
             const progress = Math.round(

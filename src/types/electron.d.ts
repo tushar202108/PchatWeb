@@ -11,6 +11,7 @@ declare global {
     previewUrl?: string;
     uploadProgress?: number;
     uploadStatus?: "uploading" | "uploaded" | "failed";
+    viewOnce?:boolean
   }
 
   interface Window {

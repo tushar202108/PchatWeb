@@ -4,6 +4,7 @@ import { Progress, Tooltip } from "antd";
 import {
   ExclamationCircleFilled,
   PlayCircleFilled,
+  EyeInvisibleOutlined,
 } from "@ant-design/icons";
 
 import type { AttachmentComponentProps } from "../../../types/attachment.types";
@@ -19,22 +20,19 @@ const VideoAttachment: React.FC<AttachmentComponentProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
 
   const attachment = getAttachment(file);
-console.log("VIDEO RETRY DEBUG:", {
-  file,
-  attachment,
-  uploadStatus: attachment.uploadStatus,
-  isFailed: attachment.uploadStatus === "failed",
-  onRetryExists: !!onRetry,
-});
+
   const isUploading = attachment.uploadStatus === "uploading";
   const isFailed = attachment.uploadStatus === "failed";
+  const isViewOnce = attachment.viewOnce === true;
   const uploadProgress = attachment.uploadProgress ?? 0;
 
   const handlePlayVideo = async () => {
     try {
       const video = videoRef.current;
 
-      if (!video || !previewUrl || isUploading || isFailed) return;
+      if (!video || !previewUrl || isUploading || isFailed || isViewOnce) {
+        return;
+      }
 
       if (video.paused) {
         await video.play();
@@ -50,11 +48,59 @@ console.log("VIDEO RETRY DEBUG:", {
     event.preventDefault();
     event.stopPropagation();
 
-    if (onRetry) {
-      onRetry(file);
-    }
+    onRetry?.(file);
   };
 
+  // View Once video: do not render the actual video or its preview.
+  if (isViewOnce) {
+    return (
+      <div
+        className="message-video-attachment"
+        style={{
+          width: 260,
+          minHeight: 150,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          background: "#172b32",
+          color: "#fff",
+          borderRadius: 12,
+        }}
+      >
+        <EyeInvisibleOutlined style={{ fontSize: 34 }} />
+        <span style={{ fontSize: 13, fontWeight: 600 }}>
+          View Once Video
+        </span>
+        <span style={{ fontSize: 11, opacity: 0.7 }}>
+          Video can only be viewed once
+        </span>
+
+        {isUploading && (
+          <Progress
+            percent={uploadProgress}
+            size="small"
+            style={{ width: 150 }}
+          />
+        )}
+
+        {isFailed && (
+          <Tooltip title="Video upload failed. Click to retry.">
+            <button
+              type="button"
+              className="attachment-retry-button"
+              onClick={handleRetry}
+            >
+              <ExclamationCircleFilled />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    );
+  }
+
+  // Normal video attachment.
   return (
     <div className="message-video-attachment upload-attachment-wrapper">
       <video

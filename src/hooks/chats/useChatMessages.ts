@@ -1,81 +1,120 @@
 import { useCallback } from "react";
 import type { FormEvent } from "react";
-import type { ChatMessage, Conversation, IncomingChatMessage } from "../../types/chats.type";
+import type { ChatMessage, IncomingChatMessage } from "../../types/chats.type";
 import { chatService } from "../../services/chatService";
+import type { Options, RetryAttachment } from "../../types/useChatMessages.types";
 
-type RetryAttachment = NonNullable<ChatMessage["attachments"]>[number];
-interface Options {
-  userEmail: string;
-  userId: string;
-  selected: Conversation | null;
-  draft: string;
-  attachments: File[];
-  setDraft: (value: string) => void;
-  setAttachments: (files: File[]) => void;
-  setShowEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
-  setMessagesByConversation: React.Dispatch<React.SetStateAction<Record<string, ChatMessage[]>>>;
-  setConversations: React.Dispatch<React.SetStateAction<Conversation[]>>;
-  publish: (destination: string, payload: unknown) => void;
-  replyingTo: ChatMessage | null;
-  setReplyingTo: React.Dispatch<
-    React.SetStateAction<ChatMessage | null>
-  >;
-}
+
 
 export function useChatMessages(options: Options) {
   const {
     userEmail, selected, draft, attachments,
     setDraft, setAttachments, setShowEmojiPicker,
     setMessagesByConversation, setConversations, publish, replyingTo,
-    setReplyingTo
+    setReplyingTo, viewOnce,
+    setViewOnce,
   } = options;
 
-  const downloadIncomingAttachments = useCallback(async (
-    received: IncomingChatMessage,
-    conversationId: string
-  ) => {
-    const raw = received as IncomingChatMessage & { file?: any; attachments?: any[] };
-    const receivedFiles = Array.isArray(raw.attachments)
-      ? raw.attachments
-      : raw.file ? [raw] : [];
 
-    if (!receivedFiles.length) {
-      console.warn("No attachment found in WebSocket message:", received);
-      return [];
-    }
+  const downloadIncomingAttachments = useCallback(
+    async (
+      received: IncomingChatMessage,
+      conversationId: string
+    ) => {
+      const raw = received as IncomingChatMessage & {
+        file?: any;
+        attachments?: any[];
+        viewOnce?: boolean;
+      };
 
-    const downloaded = await Promise.all(receivedFiles.map(async (item: any) => {
-      const file = item.file ?? item;
-      if (!file.downloadUrl) {
-        console.warn("Missing downloadUrl:", file);
-        return null;
+      const receivedFiles = Array.isArray(raw.attachments)
+        ? raw.attachments
+        : raw.file
+          ? [raw]
+          : [];
+
+      if (!receivedFiles.length) {
+        console.warn(
+          "No attachment found in WebSocket message:",
+          received
+        );
+        return [];
       }
 
-      try {
-        const blob = await chatService.downloadAttachment(file.downloadUrl);
-        const saved = await window.chatStorage.saveAttachment({
-          userId: userEmail,
-          conversationId,
-          name: file.fileName,
-          type: file.fileType,
-          bytes: new Uint8Array(await blob.arrayBuffer()),
-        });
+      const downloaded = await Promise.all(
+        receivedFiles.map(async (item: any) => {
+          const file = item.file ?? item;
 
-        return {
-          ...saved,
-          id: String(file.fileId),
-          name: file.fileName,
-          type: file.fileType,
-          size: file.fileSize,
-        };
-      } catch (error) {
-        console.error("Attachment download failed:", error);
-        return null;
-      }
-    }));
+          const isViewOnce =
+            raw.viewOnce === true ||
+            item.viewOnce === true ||
+            file.viewOnce === true;
 
-    return downloaded.filter(Boolean);
-  }, [userEmail]);
+          // View Once: preserve metadata only.
+          // Never download or save the original media here.
+          if (isViewOnce) {
+            console.log("View Once media received. Skipping download:", file);
+
+            return {
+              id: String(file.fileId ?? item.fileId ?? crypto.randomUUID()),
+              name:
+                file.fileName ??
+                item.fileName ??
+                "View Once media",
+              type:
+                file.fileType ??
+                item.fileType ??
+                "",
+              size:
+                file.fileSize ??
+                item.fileSize ??
+                0,
+              downloadUrl:
+                file.downloadUrl ??
+                item.downloadUrl,
+              viewOnce: true,
+              viewOnceStatus: "unopened",
+            };
+          }
+
+          if (!file.downloadUrl) {
+            console.warn("Missing downloadUrl:", file);
+            return null;
+          }
+
+          try {
+            const blob = await chatService.downloadAttachment(
+              file.downloadUrl
+            );
+
+            const saved = await window.chatStorage.saveAttachment({
+              userId: userEmail,
+              conversationId,
+              name: file.fileName,
+              type: file.fileType,
+              bytes: new Uint8Array(await blob.arrayBuffer()),
+            });
+
+            return {
+              ...saved,
+              id: String(file.fileId),
+              name: file.fileName,
+              type: file.fileType,
+              size: file.fileSize,
+              viewOnce: false,
+            };
+          } catch (error) {
+            console.error("Attachment download failed:", error);
+            return null;
+          }
+        })
+      );
+
+      return downloaded.filter(Boolean);
+    },
+    [userEmail]
+  );
+
 
   const publishPinMessages = useCallback(
     (messageIds: string[]) => {
@@ -94,6 +133,7 @@ export function useChatMessages(options: Options) {
   );
 
   const sendMessage = useCallback(async (event?: FormEvent) => {
+    const isViewOnce = viewOnce;
     event?.preventDefault();
     const text = draft.trim();
     if ((!text && attachments.length === 0) || !selected) return;
@@ -103,18 +143,40 @@ export function useChatMessages(options: Options) {
     const receiverId = String(selected.username ?? "");
     const conversationId = String(selected.id);
     const filesToUpload = [...attachments];
+    const mediaFiles = filesToUpload.filter(
+      (file) =>
+        file.type.startsWith("image/") ||
+        file.type.startsWith("video/")
+    );
+
+    if (isViewOnce && mediaFiles.length !== 1) {
+      console.error("View Once supports exactly one image or video.");
+      return;
+    }
     const now = Date.now();
 
-    const pendingAttachments: LocalAttachment[] = filesToUpload.map((file) => ({
-      id: crypto.randomUUID(),
-      name: file.name,
-      type: file.type,
-      size: file.size,
-      storageKey: "",
-      previewUrl: URL.createObjectURL(file),
-      uploadProgress: 0,
-      uploadStatus: "uploading",
-    }));
+    const pendingAttachments: LocalAttachment[] = filesToUpload.map((file) => {
+      const isMedia =
+        file.type.startsWith("image/") ||
+        file.type.startsWith("video/");
+
+      const attachmentIsViewOnce = isViewOnce && isMedia;
+
+      return {
+        id: crypto.randomUUID(),
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        storageKey: "",
+        previewUrl: attachmentIsViewOnce
+          ? ""
+          : URL.createObjectURL(file),
+        viewOnce: attachmentIsViewOnce,
+        viewOnceStatus: attachmentIsViewOnce ? "unopened" : undefined,
+        uploadProgress: 0,
+        uploadStatus: "uploading",
+      };
+    });
 
     const newMessage: ChatMessage = {
       id: messageId,
@@ -149,6 +211,7 @@ export function useChatMessages(options: Options) {
 
     setDraft("");
     setAttachments([]);
+    setViewOnce(false);
     setShowEmojiPicker(false);
     setReplyingTo(null);
     // const isGroup = Boolean(
@@ -157,84 +220,130 @@ export function useChatMessages(options: Options) {
     //   selected.id.startsWith("group-")
     // );
 
-   if (text) {
-  const replyTo = replyingTo
-    ? {
-        messageId: String(replyingTo.id),
-        senderName: replyingTo.senderName,
-        senderId: replyingTo.senderId,
-        mine: replyingTo.mine,
-      }
-    : undefined;
+    if (text) {
+      const replyTo = replyingTo
+        ? {
+          messageId: String(replyingTo.id),
+          senderName: replyingTo.senderName,
+          senderId: replyingTo.senderId,
+          mine: replyingTo.mine,
+        }
+        : undefined;
 
-  if (selected.isGroup) {
-    publish("/app/group.send", {
-      messageId,
-      senderId,
-      receiverId: String(selected.groupId),
-      receiverName: selected.name,
-      content: text,
-      messageType: "TEXT",
-      attachments: [],
-      ...(replyTo && { replyTo }),
-    });
-  } else {
-    publish("/app/chat.send", {
-      messageId,
-      senderId,
-      receiverId,
-      content: text,
-      messageType: "TEXT",
-      attachments: [],
-      ...(replyTo && { replyTo }),
-      pinMessages: {
-        conversationId,
-      },
-    });
-  }
-}
+      if (selected.isGroup) {
+        publish("/app/group.send", {
+          messageId,
+          senderId,
+          receiverId: String(selected.groupId),
+          receiverName: selected.name,
+          content: text,
+          messageType: "TEXT",
+          attachments: [],
+          ...(replyTo && { replyTo }),
+        });
+      } else {
+        publish("/app/chat.send", {
+          messageId,
+          senderId,
+          receiverId,
+          content: text,
+          messageType: "TEXT",
+          attachments: [],
+          ...(replyTo && { replyTo }),
+          pinMessages: {
+            conversationId,
+          },
+        });
+      }
+    }
     if (!filesToUpload.length) return;
 
     try {
       const results = await Promise.allSettled(filesToUpload.map(async (file, index) => {
         const temporaryId = pendingAttachments[index].id;
 
-        await chatService.sendAttachment(receiverId, file, messageId, (progress) => {
-          setMessagesByConversation((current) => ({
-            ...current,
-            [conversationId]: (current[conversationId] ?? []).map((message) =>
-              String(message.id) === messageId ? {
-                ...message,
-                attachments: (message.attachments ?? []).map((attachment) =>
-                  attachment.id === temporaryId ? { ...attachment, uploadProgress: progress } : attachment
-                ),
-              } : message
-            ),
-          }));
-        });
+        const attachmentIsViewOnce =
+          pendingAttachments[index].viewOnce === true;
 
-        const saved = await window.chatStorage.saveAttachment({
-          userId: senderId,
-          conversationId,
-          name: file.name,
-          type: file.type,
-          bytes: new Uint8Array(await file.arrayBuffer()),
-        });
+        await chatService.sendAttachment(
+          receiverId,
+          file,
+          messageId,
+          (progress) => {
+            setMessagesByConversation((current) => ({
+              ...current,
+              [conversationId]: (current[conversationId] ?? []).map((message) =>
+                String(message.id) === messageId
+                  ? {
+                    ...message,
+                    attachments: (message.attachments ?? []).map((attachment) =>
+                      attachment.id === temporaryId
+                        ? { ...attachment, uploadProgress: progress }
+                        : attachment
+                    ),
+                  }
+                  : message
+              ),
+            }));
+          },
+          attachmentIsViewOnce
+        );
+
+        // View Once media does not need to be saved in local attachment storage.
+        // It is uploaded to the backend, but the sender only needs its metadata.
+        const saved = attachmentIsViewOnce
+          ? null
+          : await window.chatStorage.saveAttachment({
+            userId: senderId,
+            conversationId,
+            name: file.name,
+            type: file.type,
+            bytes: new Uint8Array(await file.arrayBuffer()),
+          });
 
         setMessagesByConversation((current) => ({
           ...current,
           [conversationId]: (current[conversationId] ?? []).map((message) =>
-            String(message.id) === messageId ? {
-              ...message,
-              attachments: (message.attachments ?? []).map((attachment) =>
-                attachment.id === temporaryId
-                  ? { ...saved, uploadProgress: 100, uploadStatus: "uploaded" as const }
-                  : attachment
-              ),
-            } : message
+            String(message.id) === messageId
+              ? {
+                ...message,
+                attachments: (message.attachments ?? []).map((attachment) =>
+                  attachment.id === temporaryId
+                    ? {
+                      ...attachment,
+                      ...(saved ?? {}),
+                      id: temporaryId,
+                      name: file.name,
+                      type: file.type,
+                      size: file.size,
+
+                      // Preserve View Once metadata after upload.
+                      viewOnce: attachmentIsViewOnce,
+                      viewOnceStatus: attachmentIsViewOnce
+                        ? "unopened"
+                        : undefined,
+
+                      // Never show a sender-side media preview.
+                      previewUrl: attachmentIsViewOnce
+                        ? ""
+                        : attachment.previewUrl,
+
+                      uploadProgress: 100,
+                      uploadStatus: "uploaded" as const,
+                    }
+                    : attachment
+                ),
+              }
+              : message
           ),
         }));
-        URL.revokeObjectURL(pendingAttachments[index].previewUrl ?? "");
+
+        if (!attachmentIsViewOnce) {
+          URL.revokeObjectURL(
+            pendingAttachments[index].previewUrl ?? ""
+          );
+        }
+
         return saved;
       }));
 
@@ -265,7 +374,7 @@ export function useChatMessages(options: Options) {
   }, [
     attachments, draft, publish, selected, setAttachments, setConversations,
     setDraft, setMessagesByConversation, setShowEmojiPicker, userEmail, replyingTo,
-    setReplyingTo,
+    setReplyingTo, viewOnce, setViewOnce,
   ]);
 
   const handleRetryAttachment = useCallback(
@@ -360,6 +469,7 @@ export function useChatMessages(options: Options) {
                   ),
                 }));
               }
+
             );
 
             // Save successfully uploaded attachment locally.

@@ -25,6 +25,10 @@ export interface Props {
     hasMoreMessages?: boolean;
     loadingOlderMessages?: boolean;
     loadingInitialMessages?: boolean;
+    onViewOnceOpened?: (
+        messageId: string,
+        senderId: string
+    ) => void;
 }
 
 export function getMessageDate(

@@ -11,9 +11,43 @@ export const getAttachment = (file: AttachmentItem): Attachment => {
     };
   }
 
-  return file;
-};
+  const raw = file as any;
+  const nestedFile = raw.file && typeof raw.file === "object"
+    ? raw.file
+    : {};
 
+  return {
+    ...raw,
+    ...nestedFile,
+
+    name:
+      raw.name ??
+      raw.fileName ??
+      nestedFile.fileName ??
+      "Attachment",
+
+    type:
+      raw.type ??
+      raw.fileType ??
+      nestedFile.fileType ??
+      "",
+
+    size:
+      raw.size ??
+      raw.fileSize ??
+      nestedFile.fileSize ??
+      0,
+
+    url:
+      raw.url ??
+      raw.downloadUrl ??
+      nestedFile.downloadUrl,
+
+    viewOnce:
+      raw.viewOnce === true ||
+      nestedFile.viewOnce === true,
+  } as Attachment;
+};
 export const isImageAttachment = (file: AttachmentItem) => {
   const attachment = getAttachment(file);
 

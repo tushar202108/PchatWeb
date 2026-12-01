@@ -5,9 +5,9 @@ import {
   SmileOutlined,
   LoadingOutlined,
   CloseOutlined,
-  MessageOutlined,
+  MessageOutlined, EyeOutlined,
+  EyeInvisibleOutlined
 } from "@ant-design/icons";
-
 import EmojiPicker from "emoji-picker-react";
 import type { EmojiClickData } from "emoji-picker-react";
 
@@ -31,6 +31,8 @@ interface Props {
   onSend: () => void;
   placeholder: string;
   sendLabel: string;
+  viewOnce: boolean;
+  onViewOnceChange: (value: boolean) => void;
 }
 
 export default function MessageComposer({
@@ -48,8 +50,9 @@ export default function MessageComposer({
   onSend,
   placeholder,
   sendLabel,
+  viewOnce,
+  onViewOnceChange,
 }: Props) {
-  
   return (
     <div style={{ position: "relative" }}>
       {showEmojiPicker && (
@@ -160,6 +163,7 @@ export default function MessageComposer({
         <AttachmentPicker
           files={attachments}
           onChange={onAttachmentsChange}
+          viewOnce={viewOnce}
         />
 
         <Button
@@ -185,6 +189,25 @@ export default function MessageComposer({
           disabled={uploading}
           autoSize={{ minRows: 1, maxRows: 5 }}
         />
+        {attachments.some(
+          (file) =>
+            file.type.startsWith("image/") ||
+            file.type.startsWith("video/")
+        ) && (
+            <Tooltip title={viewOnce ? "View Once enabled" : "Enable View Once"}>
+              <Button
+                type={viewOnce ? "text" : "text"}
+                icon={viewOnce ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                onClick={() => onViewOnceChange(!viewOnce)}
+                disabled={uploading}
+                  style={{
+                color: viewOnce ? "#fff" : "var(--text-primary, #fff)",
+                // background: viewOnce ? "#0d9489" : "transparent",
+              }}
+              >
+              </Button>
+            </Tooltip>
+          )}
 
         <Tooltip title={uploading ? "Uploading attachments..." : sendLabel}>
           <Button
