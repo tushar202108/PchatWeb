@@ -1,9 +1,8 @@
 @import url("antd/dist/reset.css");
 
-/* =========================================================
-   GLOBAL THEME VARIABLES
-   ThemeProvider overrides these variables at runtime.
-   ========================================================= */
+:root {
+  --app-font-family: system-ui, sans-serif;
+}
 
 html,
 body,
@@ -15,6 +14,7 @@ body,
   padding: 0;
   overflow: hidden;
   background-color: var(--bg-main);
+  font-family: var(--app-font-family);
 }
 
 body {
@@ -24,10 +24,15 @@ body {
 
 button,
 input,
-textarea {
-  font: inherit;
+textarea,
+select,
+.ant-typography,
+.ant-btn,
+.ant-select,
+.ant-modal,
+.ant-drawer {
+  font-family: var(--app-font-family);
 }
-
 
 /* =========================================
    AUTH PAGE - RESPONSIVE CENTERED LAYOUT
@@ -3037,4 +3042,58 @@ textarea {
 
 .message-bubble.mine .message-sender-name {
   text-align: right;
+}
+.chat-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-sidebar-inner {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable; /* optional: avoids layout jump when scrollbar appears */
+
+  /* Firefox: subtle, nearly transparent thumb */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-primary, #ffffff) 14%, transparent) transparent;
+}
+
+/* Chromium / Electron / WebKit */
+.chat-sidebar-inner::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-sidebar-inner::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-sidebar-inner::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-primary, #ffffff) 12%, transparent);
+  border-radius: 999px;
+}
+
+.chat-sidebar-inner:hover::-webkit-scrollbar-thumb,
+.chat-sidebar-inner::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--primary, var(--text-primary, #ffffff)) 28%, transparent);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* -------------------------------END PORTION-------------------------------------------------- */
+/* Apply selected font throughout pChats */
+#root,
+#root *:not(.anticon):not(code):not(pre) {
+    font-family: var(--app-font-family, system-ui, sans-serif) !important;
 }

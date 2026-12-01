@@ -96,7 +96,16 @@ export const ThemeProvider = ({
             // Theme remains applied for the current session.
         }
     }, [themeName, theme, customColors]);
+    useEffect(() => {
+    const savedFont =
+        localStorage.getItem("pchat_font_family") ||
+        "system-ui, sans-serif";
 
+    document.documentElement.style.setProperty(
+        "--app-font-family",
+        savedFont
+    );
+}, []);
     useEffect(() => {
         try {
             localStorage.setItem(

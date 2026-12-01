@@ -263,4 +263,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 25,
+    title: "V-0.0.25",
+    date: "Dec 01, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Group Message fixed",
+      },
+    ],
+  },
 ];

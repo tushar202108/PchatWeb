@@ -75,7 +75,7 @@ export const notificationService = {
 
     const notification = new Notification(title || "pChats", {
       body,
-      icon: `${import.meta.env.BASE_URL}favicon.ico`,
+      icon: `${import.meta.env.BASE_URL}chatLogo.ico`,
       tag: "pchat-incoming-message",
     });
 

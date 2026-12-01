@@ -1,3 +1,4 @@
+
 import {
     ArrowLeftOutlined,
     ReloadOutlined,
@@ -12,6 +13,7 @@ import {
     Typography,
 } from "antd";
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../theme/themeContext";
 import { themes, type ThemeName } from "../theme/theme";
@@ -19,6 +21,20 @@ import { themes, type ThemeName } from "../theme/theme";
 import "./ThemeSelector.css";
 
 const { Title, Text } = Typography;
+
+const FONT_STORAGE_KEY = "pchat_font_family";
+
+const fontOptions = [
+    { label: "System Default", value: "system-ui, sans-serif" },
+    { label: "Arial", value: "Arial, sans-serif" },
+    { label: "Roboto", value: "Roboto, sans-serif" },
+    { label: "Inter", value: "Inter, sans-serif" },
+    { label: "Poppins", value: "Poppins, sans-serif" },
+    { label: "Nunito", value: "Nunito, sans-serif" },
+    { label: "Open Sans", value: "'Open Sans', sans-serif" },
+    { label: "Georgia", value: "Georgia, serif" },
+    { label: "Courier New", value: "'Courier New', monospace" },
+];
 
 const colorOptions = [
     {
@@ -63,6 +79,15 @@ const colorOptions = [
     },
 ];
 
+const getSavedFont = () => {
+    try {
+        return localStorage.getItem(FONT_STORAGE_KEY) ||
+            "system-ui, sans-serif";
+    } catch {
+        return "system-ui, sans-serif";
+    }
+};
+
 const ThemeSelector = () => {
     const navigate = useNavigate();
 
@@ -75,8 +100,27 @@ const ThemeSelector = () => {
         resetCustomColors,
     } = useTheme();
 
+    const [fontFamily, setFontFamily] = useState(getSavedFont);
+
+    useEffect(() => {
+        document.documentElement.style.setProperty(
+            "--app-font-family",
+            fontFamily
+        );
+
+        try {
+            localStorage.setItem(FONT_STORAGE_KEY, fontFamily);
+        } catch {
+            // Keep the selected font for the current session.
+        }
+    }, [fontFamily]);
+
     const getColor = (key: string) =>
         customColors[key] ?? theme.colors[key] ?? "#000000";
+
+    const resetFont = () => {
+        setFontFamily("system-ui, sans-serif");
+    };
 
     return (
         <div className="theme-studio">
@@ -129,6 +173,33 @@ const ThemeSelector = () => {
                         />
                     </Card>
 
+                    {/* Font settings */}
+                    <Card className="theme-section-card">
+                        <div className="theme-section-heading">
+                            <div>
+                                <Title level={5}>Font style</Title>
+                                <Text>
+                                    Choose the font used throughout pChats.
+                                </Text>
+                            </div>
+
+                            <Button
+                                icon={<ReloadOutlined />}
+                                onClick={resetFont}
+                            >
+                                Reset
+                            </Button>
+                        </div>
+
+                        <Select
+                            size="large"
+                            value={fontFamily}
+                            className="theme-preset-select"
+                            onChange={setFontFamily}
+                            options={fontOptions}
+                        />
+                    </Card>
+
                     <Card className="theme-section-card">
                         <div className="theme-section-heading">
                             <div>
@@ -177,7 +248,7 @@ const ThemeSelector = () => {
             {/* Footer */}
             <div className="theme-studio-footer">
                 <Text type="secondary">
-                    Your theme preferences are saved automatically.
+                    Your theme and font preferences are saved automatically.
                 </Text>
 
                 <Space>

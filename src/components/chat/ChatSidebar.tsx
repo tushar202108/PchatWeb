@@ -78,7 +78,8 @@ export default function ChatSidebar({
 const { profileImageUrl } = useAuth();
 
   return (
-    <div className="chat-sidebar-inner">
+    // <div className="chat-sidebar-inner">
+    <div className="chat-sidebar">
       <div
         className="sidebar-header"
         style={{
@@ -175,7 +176,7 @@ const { profileImageUrl } = useAuth();
           ))}
         </div>
       </div>
-
+            <div className="chat-sidebar-inner">
       <List
         dataSource={conversations}
         locale={{
@@ -194,6 +195,7 @@ const { profileImageUrl } = useAuth();
           />
         )}
       />
+      </div>
     </div>
   );
 }
