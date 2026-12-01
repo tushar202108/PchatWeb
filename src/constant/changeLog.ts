@@ -252,4 +252,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 24,
+    title: "V-0.0.24",
+    date: "Dec 01, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Celebration Implemented",
+      },
+    ],
+  },
 ];
