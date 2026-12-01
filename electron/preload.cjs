@@ -54,7 +54,10 @@ contextBridge.exposeInMainWorld("chatStorage", {
     minimize: () => ipcRenderer.send("window:minimize"),
     maximize: () => ipcRenderer.send("window:maximize"),
     close: () => ipcRenderer.send("window:close"),
+    
   },
+  setViewOnceProtection: (enabled) =>
+  ipcRenderer.invoke("view-once:set-protection", enabled),
 });
 contextBridge.exposeInMainWorld("wallpaperStorage", {
   getAll: () =>

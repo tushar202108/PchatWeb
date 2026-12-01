@@ -790,7 +790,7 @@ export default function ChatPage() {
       >
         {/* Sidebar */}
         <Sider
-          width={340}
+          width={290}
           className="chat-sidebar"
           breakpoint="md"
           collapsedWidth={0}

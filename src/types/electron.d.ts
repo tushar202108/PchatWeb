@@ -11,7 +11,7 @@ declare global {
     previewUrl?: string;
     uploadProgress?: number;
     uploadStatus?: "uploading" | "uploaded" | "failed";
-    viewOnce?:boolean
+    viewOnce?: boolean
   }
 
   interface Window {
@@ -74,13 +74,16 @@ declare global {
       getAttachment: (
         storageKey: string
       ) => Promise<string>;
+      setViewOnceProtection: (
+        enabled: boolean
+      ) => Promise<boolean>;
 
-      windowControls: {
-        minimize: () => void;
-        maximize: () => void;
-        close: () => void;
-      };
+    windowControls: {
+      minimize: () => void;
+      maximize: () => void;
+      close: () => void;
     };
-    wallpaperStorage: WallpaperStorageAPI;
-  }
+  };
+  wallpaperStorage: WallpaperStorageAPI;
+}
 }

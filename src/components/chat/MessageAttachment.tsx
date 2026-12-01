@@ -32,10 +32,10 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
   attachments,
   moreCount = 0,
   onRetry,
-   messageId,
+  messageId,
   senderId,
   canOpenViewOnce = true,
-  onViewOnceOpened, 
+  onViewOnceOpened,
 }) => {
   const attachment = getAttachment(file);
 
@@ -50,9 +50,8 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
   const video = isVideoAttachment(file);
   const audio = isAudioAttachment(file);
 
-  const viewOnceKey = `view-once-${
-    (attachment as any).fileId ?? attachment.id ?? ""
-  }`;
+  const viewOnceKey = `view-once-${(attachment as any).fileId ?? attachment.id ?? ""
+    }`;
 
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -67,10 +66,10 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
     );
   });
   useEffect(() => {
-  if (attachment.viewOnceStatus === "opened") {
-    setViewOnceOpened(true);
-  }
-}, [attachment.viewOnceStatus]);
+    if (attachment.viewOnceStatus === "opened") {
+      setViewOnceOpened(true);
+    }
+  }, [attachment.viewOnceStatus]);
 
   // Normal attachments only.
   useEffect(() => {
@@ -119,64 +118,72 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
   }, [file, isViewOnce]);
 
   // Open View Once media.
-// Open View Once media.
-const handleOpenViewOnce = async () => {
-  console.log("VIEW ONCE CLICKED", {
-    isViewOnce,
-    canOpenViewOnce,
-    messageId,
-    senderId,
-    callbackAvailable: typeof onViewOnceOpened === "function",
-  });
+  const handleOpenViewOnce = async () => {
+    console.log("VIEW ONCE CLICKED", {
+      isViewOnce,
+      canOpenViewOnce,
+      messageId,
+      senderId,
+      callbackAvailable: typeof onViewOnceOpened === "function",
+    });
 
-  if (
-    !isViewOnce ||
-    !canOpenViewOnce ||
-    viewOnceOpened ||
-    viewOnceLoading
-  ) {
-    console.warn("View Once opening blocked");
-    return;
-  }
+    if (
+      !isViewOnce ||
+      !canOpenViewOnce ||
+      viewOnceOpened ||
+      viewOnceLoading
+    ) {
+      console.warn("View Once opening blocked");
+      return;
+    }
 
-  const downloadUrl = (attachment as any).downloadUrl;
+    const downloadUrl = (attachment as any).downloadUrl;
 
-  if (!downloadUrl) {
-    console.error("View Once download URL missing:", attachment);
-    return;
-  }
-
-  try {
-    setViewOnceLoading(true);
-
+    if (!downloadUrl) {
+      console.error("View Once download URL missing:", attachment);
+      return;
+    }
     const blob = await chatService.downloadAttachment(downloadUrl);
-    const objectUrl = URL.createObjectURL(blob);
-
-    setViewOnceUrl(objectUrl);
-
-    if (!messageId || !senderId) {
-      console.error("Cannot send OPENED: missing messageId or senderId", {
-        messageId,
-        senderId,
-      });
-      return;
+    try {
+      await window.chatStorage.setViewOnceProtection(true);
+    } catch (error) {
+      console.warn("Screen-capture protection unavailable:", error);
     }
+    try {
+      setViewOnceLoading(true);
+      const objectUrl = URL.createObjectURL(blob);
 
-    if (typeof onViewOnceOpened !== "function") {
-      console.error("Cannot send OPENED: callback is not connected");
-      return;
+      setViewOnceUrl(objectUrl);
+
+      if (!messageId || !senderId) {
+        console.error("Cannot send OPENED: missing messageId or senderId", {
+          messageId,
+          senderId,
+        });
+        return;
+      }
+
+      if (typeof onViewOnceOpened !== "function") {
+        console.error("Cannot send OPENED: callback is not connected");
+        return;
+      }
+      onViewOnceOpened(messageId, senderId);
+    } catch (error) {
+      console.error("Unable to open View Once media:", error);
+    } finally {
+      setViewOnceLoading(false);
     }
-    onViewOnceOpened(messageId, senderId);
-  } catch (error) {
-    console.error("Unable to open View Once media:", error);
-  } finally {
-    setViewOnceLoading(false);
-  }
-};
+  };
   // Closing consumes the local View Once state.
-  const closeViewOnce = () => {
+  const closeViewOnce = async () => {
     if (viewOnceUrl) {
       URL.revokeObjectURL(viewOnceUrl);
+    }
+
+    try {
+      await window.chatStorage.setViewOnceProtection(false);
+    } catch (error) {
+      console.warn("Unable to disable View Once protection:", error);
     }
 
     setViewOnceUrl("");
@@ -193,9 +200,8 @@ const handleOpenViewOnce = async () => {
       <>
         <button
           type="button"
-          className={`view-once-attachment ${
-            viewOnceOpened ? "view-once-opened" : ""
-          }`}
+          className={`view-once-attachment ${viewOnceOpened ? "view-once-opened" : ""
+            }`}
           onClick={handleOpenViewOnce}
           disabled={viewOnceOpened || viewOnceLoading}
           title={

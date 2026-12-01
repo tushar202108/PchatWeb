@@ -603,7 +603,6 @@ function createWindow() {
   __dirname,
   "../Assets/chatLogo.ico"
 );
-
 const appIcon = nativeImage.createFromPath(iconPath);
 
 console.log("Icon exists:", fs.existsSync(iconPath));
@@ -624,7 +623,6 @@ mainWindow = new BrowserWindow({
     nodeIntegration: false,
   },
 });
-
 if (!appIcon.isEmpty()) {
   mainWindow.setIcon(appIcon);
 }
@@ -662,6 +660,22 @@ if (!appIcon.isEmpty()) {
     mainWindow = null;
   });
 }
+console.log("[MAIN] Loaded main file:", __filename);
+
+ipcMain.handle("view-once:set-protection", (_event, enabled) => {
+  console.log("[MAIN] View Once protection IPC received:", enabled);
+
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    console.warn("[MAIN] Main window is unavailable");
+    return false;
+  }
+
+  mainWindow.setContentProtection(Boolean(enabled));
+
+  return mainWindow.isContentProtected();
+});
+
+console.log("[MAIN] View Once IPC handler registered");
 // --------------------------------------------------
 // APP LIFECYCLE
 // --------------------------------------------------
