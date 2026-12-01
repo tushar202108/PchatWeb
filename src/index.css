@@ -2941,3 +2941,54 @@ textarea {
 .scroll-to-latest-button:hover::before {
   border-color: white;
 }
+
+.chat-celebration-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.chat-celebration-particle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  font-size: var(--particle-size, 60px);
+  animation: celebration-dense-float 1.9s ease-out forwards;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.25));
+}
+
+.celebration-media {
+  width: var(--particle-size, 90px);
+  height: var(--particle-size, 90px);
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes celebration-dense-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 100px) scale(0.2) rotate(0deg);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.2) rotate(var(--rotate));
+  }
+
+  55% {
+    opacity: 1;
+    transform: translate(var(--move-x), -60px) scale(1) rotate(calc(var(--rotate) * -1));
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--move-x) * 1.5), -180px) scale(0.5) rotate(var(--rotate));
+  }
+}

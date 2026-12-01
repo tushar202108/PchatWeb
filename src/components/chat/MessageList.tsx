@@ -1,6 +1,7 @@
 
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,7 +28,7 @@ import Title from "antd/es/typography/Title";
 import LinkPreview from "../Linkpreview/LinkPreview";
 import "../../index.css";
 import { getAttachment } from "../../utils/attachment.utils";
-import { getDateKey, getDateLabel, getMessageDate, getMessageUrls, getTimeLabel, isImageFile, URL_REGEX, type Props, type RetryAttachment } from "../../types/MessageList.types";
+import { getChatCelebration, getDateKey, getDateLabel, getMessageDate, getMessageUrls, getTimeLabel, isImageFile, URL_REGEX, type ChatCelebrationItem, type Props, type RetryAttachment } from "../../types/MessageList.types";
 import React from "react";
 export default function MessageList({
   messages,
@@ -55,20 +56,87 @@ export default function MessageList({
     y: number;
   } | null>(null);
   const isRequestingOlderRef = useRef(false);
-  // const previousLoadingInitialRef = useRef(false);
-  // const previousFirstMessageIdRef = useRef<string | null>(null);
-  // const previousMessagesLengthRef = useRef(0);
-
   const previousScrollMetricsRef = useRef<{
     scrollHeight: number;
     scrollTop: number;
   } | null>(null);
-
   const wasAtBottomRef = useRef(true);
   const isSelectionMode = selectedMessageIds.length > 0;
   const autoFillingOlderRef = useRef(false);
   const [showLatestButton, setShowLatestButton] = useState(false);
+  const [celebration, setCelebration] = useState<{
+    item: ChatCelebrationItem;
+    key: number;
+  } | null>(null);
 
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
+  const initializedMessageScanRef = useRef(false);
+  const celebrationCounterRef = useRef(0);
+  const observedInitialLoadingRef = useRef(false);
+
+ useEffect(() => {
+  if (loadingInitialMessages) {
+    observedInitialLoadingRef.current = true;
+    return;
+  }
+
+  // Don't animate messages restored from local storage.
+  if (!initializedMessageScanRef.current) {
+    if (observedInitialLoadingRef.current || messages.length > 0) {
+      messages.forEach((message) => {
+        seenMessageIdsRef.current.add(
+          String(message.id ?? "")
+        );
+      });
+    }
+
+    initializedMessageScanRef.current = true;
+    return;
+  }
+
+  messages.forEach((message) => {
+    const messageId = String(message.id ?? "");
+
+    if (!messageId || seenMessageIdsRef.current.has(messageId)) {
+      return;
+    }
+
+    seenMessageIdsRef.current.add(messageId);
+
+    if (message.deleted || message.deletedForEveryone) return;
+
+    // Your message content may be stored as text or content.
+    const messageText = String(
+      (message as any).text ??
+      (message as any).content ??
+      ""
+    );
+
+    const item = getChatCelebration(messageText);
+
+    if (item) {
+      celebrationCounterRef.current += 1;
+
+      setCelebration({
+        item,
+        key: celebrationCounterRef.current,
+      });
+    }
+  });
+}, [messages, loadingInitialMessages]);
+
+  // Remove the celebration after 1.5 seconds.
+  useEffect(() => {
+    if (!celebration) return;
+
+    const timer = window.setTimeout(() => {
+      setCelebration((current) =>
+        current?.key === celebration.key ? null : current
+      );
+    }, 2100);
+
+    return () => window.clearTimeout(timer);
+  }, [celebration]);
   useLayoutEffect(() => {
     const element = messageListRef.current;
 
@@ -211,6 +279,37 @@ export default function MessageList({
       onScroll={handleMessageListScroll}
       style={wallpaperStyle}
     >
+      {celebration && (
+  <div
+    key={celebration.key}
+    className="chat-celebration-overlay"
+    aria-hidden="true"
+  >
+    {Array.from({ length: 18 }).map((_, index) => (
+      <span
+        key={`${celebration.key}-${index}`}
+        className="chat-celebration-particle"
+        style={{
+          left: `${5 + Math.random() * 90}%`,
+          top: `${10 + Math.random() * 80}%`,
+          animationDelay: `${Math.random() * 250}ms`,
+          animationDuration: `${1.2 + Math.random() * 0.5}s`,
+          "--move-x": `${-100 + Math.random() * 200}px`,
+          "--rotate": `${-90 + Math.random() * 180}deg`,
+          "--particle-size": `${45 + Math.random() * 65}px`,
+        } as React.CSSProperties}
+      >
+        {celebration.item.image ? (
+          <img src={celebration.item.image} alt="" className="celebration-media" />
+        ) : celebration.item.gif ? (
+          <img src={celebration.item.gif} alt="" className="celebration-media" />
+        ) : (
+          celebration.item.emoji
+        )}
+      </span>
+    ))}
+  </div>
+)}
       {loadingInitialMessages && (
         <div className="older-messages-loading">
           Loading messages...

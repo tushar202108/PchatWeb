@@ -604,11 +604,6 @@ function createWindow() {
   "../Assets/chatLogo.ico"
 );
 const appIcon = nativeImage.createFromPath(iconPath);
-
-console.log("Icon exists:", fs.existsSync(iconPath));
-console.log("Icon is empty:", appIcon.isEmpty());
-console.log("Icon size:", appIcon.getSize());
-
 mainWindow = new BrowserWindow({
   width: 900,
   height: 750,
