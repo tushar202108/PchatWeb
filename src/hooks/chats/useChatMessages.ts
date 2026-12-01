@@ -236,8 +236,10 @@ export function useChatMessages(options: Options) {
         publish("/app/group.send", {
           messageId,
           senderId,
-          receiverId: String(selected.groupId),
-          receiverName: selected.name,
+          receiverId:"",
+          groupId: String(selected.groupId),
+          receiverName: "",
+          groupName: selected.name,
           content: text,
           messageType: "TEXT",
           attachments: [],

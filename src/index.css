@@ -2942,55 +2942,81 @@ textarea {
   border-color: white;
 }
 
+/* Chat message area becomes the positioning container */
+.message-list {
+    position: relative;
+    isolation: isolate;
+}
+
+/* Celebration stays inside the chat message area */
 .chat-celebration-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 100;
-  overflow: hidden;
-  pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 9999;
+    overflow: hidden;
+    pointer-events: none;
 }
 
 .chat-celebration-particle {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  font-size: var(--particle-size, 60px);
-  animation: celebration-dense-float 1.9s ease-out forwards;
-  will-change: transform, opacity;
-  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.25));
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    opacity: 0;
+    font-size: var(--particle-size, 60px);
+
+    animation-name: celebration-fountain;
+    animation-timing-function: cubic-bezier(0.18, 0.65, 0.35, 1);
+    animation-fill-mode: forwards;
+
+    will-change: transform, opacity;
+    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.3));
 }
 
 .celebration-media {
-  width: var(--particle-size, 90px);
-  height: var(--particle-size, 90px);
-  object-fit: contain;
-  display: block;
-  user-select: none;
-  -webkit-user-drag: none;
+    width: var(--particle-size, 90px);
+    height: var(--particle-size, 90px);
+    object-fit: contain;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
-@keyframes celebration-dense-float {
-  0% {
-    opacity: 0;
-    transform: translate(0, 100px) scale(0.2) rotate(0deg);
-  }
+@keyframes celebration-fountain {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 0) scale(0.2) rotate(0deg);
+    }
 
-  15% {
-    opacity: 1;
-    transform: translate(0, 0) scale(1.2) rotate(var(--rotate));
-  }
+    12% {
+        opacity: 1;
+        transform: translate(-50%, -35px) scale(1.2) rotate(var(--rotate));
+    }
 
-  55% {
-    opacity: 1;
-    transform: translate(var(--move-x), -60px) scale(1) rotate(calc(var(--rotate) * -1));
-  }
+    40% {
+        opacity: 1;
+        transform: translate(
+            calc(-50% + var(--move-x) * 0.45),
+            -180px
+        ) scale(1) rotate(calc(var(--rotate) * -1));
+    }
 
-  100% {
-    opacity: 0;
-    transform: translate(calc(var(--move-x) * 1.5), -180px) scale(0.5) rotate(var(--rotate));
-  }
+    75% {
+        opacity: 1;
+        transform: translate(
+            calc(-50% + var(--move-x)),
+            -350px
+        ) scale(0.85) rotate(var(--rotate));
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(
+            calc(-50% + var(--move-x) * 1.2),
+            -480px
+        ) scale(0.4) rotate(calc(var(--rotate) * -1));
+    }
 }
 /* Group sender name */
 .message-sender-name {
