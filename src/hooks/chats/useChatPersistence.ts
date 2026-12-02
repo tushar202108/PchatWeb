@@ -22,57 +22,57 @@ export function useChatPersistence({
   localDataLoaded,
   setLocalDataLoaded,
 }: Options) {
-useEffect(() => {
-  if (!userId) {
-    setLocalDataLoaded(false);
-    return;
-  }
-
-  let cancelled = false;
-
-  const load = async () => {
-    setLocalDataLoaded(false);
-
-    try {
-      const savedConversations =
-        await localChatService.getConversations(userId);
-
-      if (cancelled) return;
-
-      setConversations(
-        (savedConversations as LocalConversation[])
-          .map((conversation) => ({
-            ...conversation,
-            id: String(conversation.id),
-          }))
-          .sort(
-            (a, b) =>
-              (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0)
-          )
-      );
-
-      // Messages will be loaded when a conversation is selected.
-      setMessagesByConversation({});
-    } catch (error) {
-      console.error("Failed to load local chat data:", error);
-    } finally {
-      if (!cancelled) {
-        setLocalDataLoaded(true);
-      }
+  useEffect(() => {
+    if (!userId) {
+      setLocalDataLoaded(false);
+      return;
     }
-  };
 
-  void load();
+    let cancelled = false;
 
-  return () => {
-    cancelled = true;
-  };
-}, [
-  userId,
-  setConversations,
-  setMessagesByConversation,
-  setLocalDataLoaded,
-]);
+    const load = async () => {
+      setLocalDataLoaded(false);
+
+      try {
+        const savedConversations =
+          await localChatService.getConversations(userId);
+
+        if (cancelled) return;
+
+        setConversations(
+          (savedConversations as LocalConversation[])
+            .map((conversation) => ({
+              ...conversation,
+              id: String(conversation.id),
+            }))
+            .sort(
+              (a, b) =>
+                (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0)
+            )
+        );
+
+        // Messages will be loaded when a conversation is selected.
+        setMessagesByConversation({});
+      } catch (error) {
+        console.error("Failed to load local chat data:", error);
+      } finally {
+        if (!cancelled) {
+          setLocalDataLoaded(true);
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    userId,
+    setConversations,
+    setMessagesByConversation,
+    setLocalDataLoaded,
+  ]);
 
   useEffect(() => {
     if (!userId || !localDataLoaded) return;
@@ -89,43 +89,48 @@ useEffect(() => {
   }, [conversations, userId, localDataLoaded]);
 
 
-useEffect(() => {
-  if (!userId || !localDataLoaded) return;
+  useEffect(() => {
+    if (!userId || !localDataLoaded) return;
 
-  const localMessages: LocalChatMessage[] = [];
+    const localMessages: LocalChatMessage[] = [];
 
-  Object.entries(messagesByConversation).forEach(
-    ([conversationId, items]) => {
-      items.forEach((message) => {
-        localMessages.push({
-          id: String(message.id),
-          userId,
-          conversationId,
-          senderId: message.senderId ?? userId,
-          text: message.text,
-          mine: message.mine,
-          senderName: message.senderName,
-          attachments: message.attachments,
-          status: message.status,
-          createdAt: message.createdAt ?? Date.now(),
-          forwarded: message.forwarded,
-          replyTo: message.replyTo,
-          deleted: message.deleted ?? false,
-          deletedForEveryone: message.deletedForEveryone ?? false,
-          deletedAt: message.deletedAt,
+    Object.entries(messagesByConversation).forEach(
+      ([conversationId, items]) => {
+        items.forEach((message) => {
+          localMessages.push({
+            id: String(message.id),
+            userId,
+            conversationId,
+            senderId: message.senderId ?? userId,
+            receiverId: message.receiverId,
+            text: message.text,
+            mine: message.mine,
+            senderName: message.senderName,
+            attachments: message.attachments,
+            status: message.status,
+            createdAt: message.createdAt ?? Date.now(),
+            forwarded: message.forwarded,
+            replyTo: message.replyTo,
+            deleted: message.deleted ?? false,
+            deletedForEveryone: message.deletedForEveryone ?? false,
+            deletedAt: message.deletedAt,
+            messageType: message.messageType,
+            callType: message.callType,
+            callStatus: message.callStatus,
+            duration: message.duration,
+          });
         });
+      }
+    );
+
+    // Skip saving only after collecting messages.
+    if (localMessages.length === 0) return;
+
+    void localChatService
+      .saveMessages(userId, localMessages)
+      .catch((error) => {
+        console.error("Failed to save messages:", error);
       });
-    }
-  );
-
-  // Skip saving only after collecting messages.
-  if (localMessages.length === 0) return;
-
-  void localChatService
-    .saveMessages(userId, localMessages)
-    .catch((error) => {
-      console.error("Failed to save messages:", error);
-    });
-}, [messagesByConversation, userId, localDataLoaded]);
+  }, [messagesByConversation, userId, localDataLoaded]);
 
 }

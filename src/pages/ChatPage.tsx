@@ -5,7 +5,7 @@ import {
   useState,
   useRef,
 } from "react";
-import { Avatar, Button, Layout, Modal, message as antdMessage } from "antd";
+import { Layout, Modal, message as antdMessage } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { EmojiClickData } from "emoji-picker-react";
 import { useAuth } from "../context/authContext";
@@ -35,6 +35,7 @@ import ForwardMessageModal from "../components/ForwardMessageModal/ForwardMessag
 import GroupInfoModal from "../components/Group/GroupInfoModal";
 import ConversationDetailsDrawer from "../components/sideDrawer/ConversationDetailsDrawer";
 import { useWebRTCCall } from "../hooks/useWebRTCCall";
+import CallingModal from "../components/call/CallingModal";
 import type {
   ChatMessage,
   Conversation,
@@ -50,7 +51,8 @@ import { tokenStore } from "../Axios/axiosService";
 import sys from "../constant/navigation.json";
 import "../index.css";
 import { groupService } from "../services/groupServices";
-import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, PushpinOutlined, UserOutlined, VideoCameraAddOutlined, VideoCameraOutlined } from "@ant-design/icons";
+import { PushpinOutlined } from "@ant-design/icons";
+import type { LocalChatMessage } from "../DataStorage/chatStorage";
 const { Sider, Content } = Layout;
 
 export default function ChatPage() {
@@ -62,6 +64,8 @@ export default function ChatPage() {
   const [viewOnce, setViewOnce] = useState(false);
   const userEmail = String(user?.email ?? "");
   const [incomingCall, setIncomingCall] = useState<any>(null);
+  console.log("incomingCall", incomingCall)
+  const [callDuration, setCallDuration] = useState(0);
   const [activeCall, setActiveCall] = useState<{
     callId: string;
     receiverId: string;
@@ -82,9 +86,7 @@ export default function ChatPage() {
     toggleMute,
     toggleCamera,
   } = useWebRTCCall();
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteAudioRef = useRef<HTMLAudioElement>(null);
+
   const ringtoneRef = useRef<HTMLAudioElement | null>(null);
   const {
     conversations,
@@ -276,25 +278,59 @@ export default function ChatPage() {
           break;
         }
 
-        case "CALL_REJECT":
-        case "CALL_BUSY":
-        case "CALL_END": {
-          setActiveCall((current) =>
-            current?.callId === signal.callId ? null : current
-          );
-
-          setIncomingCall((current: any) =>
-            current?.callId === signal.callId ? null : current
-          );
-
-          cleanupWebRTC();
-
-          if (signal.signalType === "CALL_REJECT") {
+        case "CALL_REJECT": {
+          if (activeCall?.callId === signal.callId) {
+            void saveCallHistory(activeCall, 0, "REJECTED");
+            setActiveCall(null);
             antdMessage.info("Call was rejected");
-          } else if (signal.signalType === "CALL_BUSY") {
+          }
+          cleanupWebRTC();
+          break;
+        }
+
+        case "CALL_BUSY": {
+          if (activeCall?.callId === signal.callId) {
+            void saveCallHistory(activeCall, 0, "MISSED");
+            setActiveCall(null);
             antdMessage.info("User is busy");
           }
+          cleanupWebRTC();
+          break;
+        }
+        // case "CALL_END": {
+        //   setActiveCall((current) =>
+        //     current?.callId === signal.callId ? null : current
+        //   );
 
+        //   setIncomingCall((current: any) =>
+        //     current?.callId === signal.callId ? null : current
+        //   );
+
+        //   cleanupWebRTC();
+
+        //   if (signal.signalType === "CALL_REJECT") {
+        //     antdMessage.info("Call was rejected");
+        //   } else if (signal.signalType === "CALL_BUSY") {
+        //     antdMessage.info("User is busy");
+        //   }
+
+        //   break;
+        // }
+
+        case "CALL_END": {
+          // Caller cancelled while receiver was still ringing.
+          if (incomingCall?.callId === signal.callId) {
+            void saveCallHistory(incomingCall, 0, "MISSED", false);
+            setIncomingCall(null);
+          }
+
+          // An accepted call ended.
+          if (activeCall?.callId === signal.callId) {
+            void saveCallHistory(activeCall, callDuration, "COMPLETED");
+            setActiveCall(null);
+          }
+
+          cleanupWebRTC();
           break;
         }
 
@@ -306,7 +342,7 @@ export default function ChatPage() {
       activeCall,
       incomingCall,
       handleWebRTCSignal,
-      cleanupWebRTC,
+      cleanupWebRTC, callDuration,
     ]
   );
 
@@ -931,92 +967,188 @@ export default function ChatPage() {
     ]
   );
   //-------------------Incoming Ringtne -----------------------------------
-useEffect(() => {
-  if (!ringtoneRef.current) {
-    ringtoneRef.current = new Audio(
-      `${import.meta.env.BASE_URL}ringtone.mp3`
+  useEffect(() => {
+    if (!ringtoneRef.current) {
+      ringtoneRef.current = new Audio(
+        `${import.meta.env.BASE_URL}ringtone.mp3`
+      );
+
+      ringtoneRef.current.loop = true;
+      ringtoneRef.current.volume = 0.7;
+    }
+
+    const ringtone = ringtoneRef.current;
+
+    if (incomingCall) {
+      ringtone.currentTime = 0;
+
+      void ringtone.play().catch((error) => {
+        console.warn("Ringtone playback was blocked:", error);
+      });
+    } else {
+      ringtone.pause();
+      ringtone.currentTime = 0;
+    }
+
+    return () => {
+      ringtone.pause();
+      ringtone.currentTime = 0;
+    };
+  }, [incomingCall]);
+  //------------------Phone tring tring Sound ---------------------------------
+  useEffect(() => {
+    if (!activeCall || activeCall.status !== "RINGING") {
+      return;
+    }
+
+    const ringback = new Audio(
+      `${import.meta.env.BASE_URL}RingBack.mp3`
     );
 
-    ringtoneRef.current.loop = true;
-    ringtoneRef.current.volume = 0.7;
-  }
+    ringback.loop = true;
+    ringback.volume = 0.7;
 
-  const ringtone = ringtoneRef.current;
-
-  if (incomingCall) {
-    ringtone.currentTime = 0;
-
-    void ringtone.play().catch((error) => {
-      console.warn("Ringtone playback was blocked:", error);
+    ringback.play().catch((error) => {
+      console.warn("Unable to play ringback:", error);
     });
-  } else {
-    ringtone.pause();
-    ringtone.currentTime = 0;
-  }
 
-  return () => {
-    ringtone.pause();
-    ringtone.currentTime = 0;
+    return () => {
+      ringback.pause();
+      ringback.currentTime = 0;
+    };
+  }, [activeCall?.callId, activeCall?.status]);
+  //--------------Timing ------------------------------------------------------
+  useEffect(() => {
+    setCallDuration(0);
+
+    if (!activeCall || activeCall.status !== "ACCEPTED") {
+      return;
+    }
+
+    const startedAt = Date.now();
+
+    const updateDuration = () => {
+      setCallDuration(
+        Math.floor((Date.now() - startedAt) / 1000)
+      );
+    };
+
+    updateDuration();
+
+    const interval = window.setInterval(updateDuration, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [activeCall?.callId, activeCall?.status]);
+  //---------------------History for Chat--------------------------------------
+  const saveCallHistory = async (
+    call: any,
+    duration: number,
+    status: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED",
+    mine = true
+  ) => {
+    if (!userId || !selected?.id) {
+      console.error("Cannot save call history:", {
+        userId,
+        conversationId: selected?.id,
+      });
+      return;
+    }
+
+    const conversationId = String(selected.id);
+    const peerId = call.receiverId ?? call.callerId;
+
+    const message: LocalChatMessage = {
+      id: crypto.randomUUID(),
+      userId, // Use account ID, not email
+      conversationId,
+      senderId: mine ? userEmail : peerId,
+      receiverId: mine ? peerId : userEmail,
+      text: "",
+      mine,
+      messageType: "CALL",
+      callType: call.callType,
+      callStatus: status,
+      duration,
+      createdAt: Date.now(),
+    };
+
+    try {
+      const result = await localChatService.saveMessages(
+        userId,
+        [message]
+      );
+
+      console.log("SQLite call history saved:", result);
+
+      const savedMessages = await localChatService.getMessages(
+        userId,
+        conversationId
+      );
+
+      console.log(
+        "Saved call history verification:",
+        savedMessages.filter((item) => item.id === message.id)
+      );
+
+      setMessagesByConversation((previous) => ({
+        ...previous,
+        [conversationId]: [
+          ...(previous[conversationId] || []),
+          message as ChatMessage,
+        ],
+      }));
+    } catch (error) {
+      console.error("Failed to save call history:", error);
+    }
   };
-}, [incomingCall]);
-//------------------Phone tring tring Sound ---------------------------------
-useEffect(() => {
-  if (!activeCall || activeCall.status !== "RINGING") {
-    return;
-  }
+  const formatCallDuration = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
 
-  const ringback = new Audio(
-    `${import.meta.env.BASE_URL}RingBack.mp3`
-  );
+    const pad = (value: number) => String(value).padStart(2, "0");
 
-  ringback.loop = true;
-  ringback.volume = 0.7;
-
-  ringback.play().catch((error) => {
-    console.warn("Unable to play ringback:", error);
-  });
-
-  return () => {
-    ringback.pause();
-    ringback.currentTime = 0;
+    return hours > 0
+      ? `${pad(hours)}:${pad(minutes)}:${pad(remainingSeconds)}`
+      : `${pad(minutes)}:${pad(remainingSeconds)}`;
   };
-}, [activeCall?.callId, activeCall?.status]);
 
+  //---------------------------------------------------------------------------
 
- const acceptIncomingCall = useCallback(async () => {
-  if (!incomingCall) return;
+  const acceptIncomingCall = useCallback(async () => {
+    if (!incomingCall) return;
 
-  const { callId, callerId, callType } = incomingCall;
+    const { callId, callerId, callType } = incomingCall;
 
-  try {
-    await acceptIncomingMedia({
-      callId,
-      peerId: callerId,
-      callType,
-    });
+    try {
+      await acceptIncomingMedia({
+        callId,
+        peerId: callerId,
+        callType,
+      });
 
-    setActiveCall({
-      callId,
-      receiverId: callerId,
-      callType,
-      status: "ACCEPTED",
-      callerName: callerId,
-    });
+      setActiveCall({
+        callId,
+        receiverId: callerId,
+        callType,
+        status: "ACCEPTED",
+        callerName: callerId,
+      });
 
-    setIncomingCall(null);
-  } catch (error) {
-    antdMessage.error(
-      error instanceof Error
-        ? error.message
-        : "Please allow microphone/camera permission."
-    );
-  }
-}, [incomingCall, acceptIncomingMedia]);
+      setIncomingCall(null);
+    } catch (error) {
+      antdMessage.error(
+        error instanceof Error
+          ? error.message
+          : "Please allow microphone/camera permission."
+      );
+    }
+  }, [incomingCall, acceptIncomingMedia]);
 
 
   const rejectIncomingCall = useCallback(() => {
     if (!incomingCall) return;
-
+    saveCallHistory(incomingCall, 0, "REJECTED", false);
     callService.sendSignal({
       callId: incomingCall.callId,
       receiverId: incomingCall.callerId,
@@ -1031,6 +1163,8 @@ useEffect(() => {
   const endActiveCall = useCallback(() => {
     if (!activeCall) return;
 
+    saveCallHistory(activeCall, callDuration, "COMPLETED");
+
     callService.sendSignal({
       callId: activeCall.callId,
       receiverId: activeCall.receiverId,
@@ -1041,24 +1175,9 @@ useEffect(() => {
 
     cleanupWebRTC();
     setActiveCall(null);
-  }, [activeCall, cleanupWebRTC]);
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream]);
+  }, [activeCall, callDuration, saveCallHistory, cleanupWebRTC]);
 
-  useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
-      void remoteVideoRef.current.play().catch(console.error);
-    }
 
-    if (remoteAudioRef.current && remoteStream) {
-      remoteAudioRef.current.srcObject = remoteStream;
-      void remoteAudioRef.current.play().catch(console.error);
-    }
-  }, [remoteStream]);
 
   useEffect(() => {
     setReplyingTo(null);
@@ -1326,129 +1445,22 @@ useEffect(() => {
       </Layout>
 
       {deletionModal}
-      <Modal
-        open={Boolean(activeCall || incomingCall)}
-        centered
-        closable={false}
-        footer={null}
-        maskClosable={false}
-        width={380}
-        className="calling-modal"
-      >
-        {activeCall && (
-          <div className="calling-screen">
-            {activeCall.callType === "VIDEO" ? (
-              <div className="call-video-container">
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className="remote-video"
-                />
-
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="local-video"
-                />
-
-                {!remoteStream && (
-                  <div className="video-waiting">
-                    <Avatar size={80} icon={<UserOutlined />} />
-                    <h3>{activeCall.callerName || activeCall.receiverId}</h3>
-                    <p>
-                      {activeCall.status === "RINGING"
-                        ? "Calling..."
-                        : "Connecting video..."}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                <Avatar size={100} icon={<UserOutlined />} />
-                <h2>{activeCall.callerName || activeCall.receiverId}</h2>
-
-                <p>
-                  {activeCall.status === "RINGING"
-                    ? "Calling..."
-                    : remoteStream
-                      ? "Connected"
-                      : "Connecting..."}
-                </p>
-
-                <audio ref={remoteAudioRef} autoPlay />
-              </>
-            )}
-
-            {mediaError && (
-              <p className="call-error">{mediaError}</p>
-            )}
-
-            <div className="call-controls">
-              <Button
-                shape="circle"
-                size="large"
-                onClick={toggleMute}
-                disabled={!localStream}
-              >
-                {isMuted ? <AudioMutedOutlined /> : <AudioOutlined />}
-              </Button>
-
-              {activeCall.callType === "VIDEO" && (
-                <Button
-                  shape="circle"
-                  size="large"
-                  onClick={toggleCamera}
-                  disabled={!localStream}
-                >
-                  {isCameraOff ? <VideoCameraAddOutlined /> : <VideoCameraOutlined />}
-                </Button>
-              )}
-
-              <Button
-                danger
-                shape="circle"
-                size="large"
-                onClick={endActiveCall}
-              >
-                <PhoneOutlined />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {!activeCall && incomingCall && (
-          <div className="calling-screen">
-            <Avatar size={100} icon={<UserOutlined />} />
-
-            <h2>{incomingCall.callerId}</h2>
-            <p>Incoming {incomingCall.callType} Call</p>
-
-            <div className="incoming-call-actions">
-              <Button
-                danger
-                shape="circle"
-                size="large"
-                onClick={rejectIncomingCall}
-              >
-                <PhoneOutlined />
-              </Button>
-
-              <Button
-                type="primary"
-                shape="circle"
-                size="large"
-                onClick={acceptIncomingCall}
-              >
-                <PhoneOutlined />
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <CallingModal
+        activeCall={activeCall}
+        incomingCall={incomingCall}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        mediaError={mediaError}
+        isMuted={isMuted}
+        isCameraOff={isCameraOff}
+        callDuration={callDuration}
+        formatCallDuration={formatCallDuration}
+        onToggleMute={toggleMute}
+        onToggleCamera={toggleCamera}
+        onEndCall={endActiveCall}
+        onAcceptCall={() => void acceptIncomingCall()}
+        onRejectCall={rejectIncomingCall}
+      />
     </div>
   );
 }

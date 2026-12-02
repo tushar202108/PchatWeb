@@ -19,6 +19,12 @@ export interface ChatMessage {
   };
   deletedForEveryone?: boolean;
   deletedAt?: number;
+  receiverId?: string;
+
+  messageType?: string;
+  callType?: "AUDIO" | "VIDEO";
+  callStatus?: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED";
+  duration?: number;
 }
 export interface Conversation {
   id: string;
@@ -26,7 +32,7 @@ export interface Conversation {
   lastMessage: string;
   unread?: number;
   archived?: boolean;
-    userId?: string;
+  userId?: string;
   username?: string;
   uniqueId?: any;
   email?: string;

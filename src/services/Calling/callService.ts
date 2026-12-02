@@ -1,5 +1,16 @@
 
 import { webSocketService } from "../../Axios/webSocketService";
+export interface CallHistoryMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  receiverId: string;
+  messageType: "CALL";
+  callType: "AUDIO" | "VIDEO";
+  callStatus: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED";
+  duration: number;
+  createdAt: string;
+}
 
 export type CallSignalType =
     | "CALL_REQUEST"

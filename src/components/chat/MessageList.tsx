@@ -49,7 +49,7 @@ export default function MessageList({
   hasMoreMessages = false,
   loadingOlderMessages = false,
   loadingInitialMessages = false,
-  onViewOnceOpened
+  onViewOnceOpened,
 }: Props) {
   const messageListRef = useRef<HTMLDivElement>(null);
   const swipeStartRef = useRef<{
@@ -368,7 +368,7 @@ export default function MessageList({
           if (dateKey) {
             previousDate = dateKey;
           }
-
+          const isCallMessage = (message as any).messageType === "CALL";
           const allAttachments = message.attachments ?? [];
 
           // Normal images only. View Once images must not enter the image grid.
@@ -435,6 +435,15 @@ export default function MessageList({
             window.setTimeout(() => {
               target.classList.remove("message-highlight");
             }, 1800);
+          };
+
+          const formatCallDuration = (seconds: number) => {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+
+            return `${String(minutes).padStart(2, "0")}:${String(
+              remainingSeconds
+            ).padStart(2, "0")}`;
           };
           return (
             <Fragment key={message.id}>
@@ -579,167 +588,190 @@ export default function MessageList({
                       ✓
                     </div>
                   )}
+                  {isCallMessage ? (
+                    <div className="call-history-message">
+                      <div className="call-history-icon">
+                        {(message as any).callType === "VIDEO" ? "📹" : "📞"}
+                      </div>
 
-                  {message.deleted || message.deletedForEveryone ? (
-                    <div className="deleted-message-placeholder">
-                      <StopOutlined className="deleted-message-icon" />
-                      <span>
-                        {message.mine
-                          ? "You deleted this message"
-                          : "This message was deleted"}
-                      </span>
+                      <div className="call-history-details">
+                        <strong>
+                          {(message as any).callType === "VIDEO" ? "Video call" : "Voice call"}
+                        </strong>
+
+                        <span>
+                          {(message as any).callStatus === "COMPLETED"
+                            ? `Completed · ${formatCallDuration((message as any).duration ?? 0)}`
+                            : (message as any).callStatus === "MISSED"
+                              ? "Missed"
+                              : (message as any).callStatus === "REJECTED"
+                                ? "Declined"
+                                : "Cancelled"}
+                        </span>
+                      </div>
                     </div>
-                  ) : (
-                    <>
-                      {isGroup && !message.mine && (
-                        <div className="message-sender-name">
-                          {message.senderName || message.senderId || "Group member"}
-                        </div>
-                      )}
-                      {message.forwarded && (
-                        <div className="message-forwarded-label">
-                          <ForwardOutlined />
-                          <span>Forwarded</span>
-                        </div>
-                      )}
-
-                      {/* Original replied message */}
-                      {message.replyTo?.messageId && (
-                        <div
-                          className="message-reply-quote"
-                          onClick={(event) => {
-                            event.stopPropagation();
-
-                            const replyMessageId = String(
-                              message.replyTo?.messageId ?? ""
-                            );
-
-                            if (replyMessageId) {
-                              scrollToMessage(replyMessageId);
-                            }
-                          }}
-                          title="Jump to original message"
-                        >
-                          <div className="message-reply-quote-line" />
-
-                          <div className="message-reply-quote-content">
-                            <div className="message-reply-quote-sender">
-                              {message.replyTo.mine
-                                ? "You"
-                                : message.replyTo.senderName || "Message"}
-                            </div>
-
-                            <div className="message-reply-quote-text">
-                              {(() => {
-                                const originalMessage = messages.find(
-                                  (item) =>
-                                    String(item.id) ===
-                                    String(message.replyTo?.messageId)
-                                );
-
-                                return (
-                                  originalMessage?.text ||
-                                  (originalMessage?.attachments?.length
-                                    ? "📎 Attachment"
-                                    : "Message")
-                                );
-                              })()}
-                            </div>
+                  ) :
+                    message.deleted || message.deletedForEveryone ? (
+                      <div className="deleted-message-placeholder">
+                        <StopOutlined className="deleted-message-icon" />
+                        <span>
+                          {message.mine
+                            ? "You deleted this message"
+                            : "This message was deleted"}
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        {isGroup && !message.mine && (
+                          <div className="message-sender-name">
+                            {message.senderName || message.senderId || "Group member"}
                           </div>
-                        </div>
-                      )}
-                      {/* Message text */}
-                      {message.text && (
-                        <div className="message-text">
-                          {message.text.split(URL_REGEX).map((part, index) => {
-                            const isUrl = messageUrls.includes(part);
+                        )}
+                        {message.forwarded && (
+                          <div className="message-forwarded-label">
+                            <ForwardOutlined />
+                            <span>Forwarded</span>
+                          </div>
+                        )}
 
-                            return isUrl ? (
-                              <a
-                                key={index}
-                                href={part}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                {part}
-                              </a>
-                            ) : (
-                              <React.Fragment key={index}>
-                                {part}
-                              </React.Fragment>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {messageUrls.map((url) => (
-                        <LinkPreview key={url} url={url} />
-                      ))}
-
-                      {/* IMAGE GRID */}
-                      {hasImages && (
-                        <div className="chat-image-grid-wrapper">
+                        {/* Original replied message */}
+                        {message.replyTo?.messageId && (
                           <div
-                            className={`chat-image-grid count-${visibleImages.length}`}
+                            className="message-reply-quote"
+                            onClick={(event) => {
+                              event.stopPropagation();
+
+                              const replyMessageId = String(
+                                message.replyTo?.messageId ?? ""
+                              );
+
+                              if (replyMessageId) {
+                                scrollToMessage(replyMessageId);
+                              }
+                            }}
+                            title="Jump to original message"
                           >
-                            {visibleImages.map((file, index) => (
-                              <div
-                                className="chat-image-grid-item"
-                                key={file.id || `${file.name}-${index}`}
-                              >
-                                <MessageAttachment
-                                  file={file}
-                                  attachments={imageAttachments}
-                                  messageId={String(message.id)}
-                                  senderId={String(message.senderId ?? "")}
-                                  canOpenViewOnce={!message.mine}
-                                  onViewOnceOpened={onViewOnceOpened}
-                                  moreCount={
-                                    index === 3 ? remainingImages : 0
-                                  }
-                                />
+                            <div className="message-reply-quote-line" />
+
+                            <div className="message-reply-quote-content">
+                              <div className="message-reply-quote-sender">
+                                {message.replyTo.mine
+                                  ? "You"
+                                  : message.replyTo.senderName || "Message"}
                               </div>
-                            ))}
+
+                              <div className="message-reply-quote-text">
+                                {(() => {
+                                  const originalMessage = messages.find(
+                                    (item) =>
+                                      String(item.id) ===
+                                      String(message.replyTo?.messageId)
+                                  );
+
+                                  return (
+                                    originalMessage?.text ||
+                                    (originalMessage?.attachments?.length
+                                      ? "📎 Attachment"
+                                      : "Message")
+                                  );
+                                })()}
+                              </div>
+                            </div>
                           </div>
+                        )}
+                        {/* Message text */}
+                        {message.text && (
+                          <div className="message-text">
+                            {message.text.split(URL_REGEX).map((part, index) => {
+                              const isUrl = messageUrls.includes(part);
 
-                          {failedImages.length > 0 && (
-                            <button
-                              type="button"
-                              className="chat-attachment-retry"
-                              title={`${failedImages.length} image upload(s) failed. Click to retry.`}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
+                              return isUrl ? (
+                                <a
+                                  key={index}
+                                  href={part}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  {part}
+                                </a>
+                              ) : (
+                                <React.Fragment key={index}>
+                                  {part}
+                                </React.Fragment>
+                              );
+                            })}
+                          </div>
+                        )}
 
-                                onRetryAttachment?.(failedImages, message);
-                              }}
+                        {messageUrls.map((url) => (
+                          <LinkPreview key={url} url={url} />
+                        ))}
+
+                        {/* IMAGE GRID */}
+                        {hasImages && (
+                          <div className="chat-image-grid-wrapper">
+                            <div
+                              className={`chat-image-grid count-${visibleImages.length}`}
                             >
-                              <ExclamationCircleFilled />
-                            </button>
-                          )}
-                        </div>
-                      )}
+                              {visibleImages.map((file, index) => (
+                                <div
+                                  className="chat-image-grid-item"
+                                  key={file.id || `${file.name}-${index}`}
+                                >
+                                  <MessageAttachment
+                                    file={file}
+                                    attachments={imageAttachments}
+                                    messageId={String(message.id)}
+                                    senderId={String(message.senderId ?? "")}
+                                    canOpenViewOnce={!message.mine}
+                                    onViewOnceOpened={onViewOnceOpened}
+                                    moreCount={
+                                      index === 3 ? remainingImages : 0
+                                    }
+                                  />
+                                </div>
+                              ))}
+                            </div>
 
-                      {/* VIDEO, AUDIO, DOCUMENTS AND OTHER FILES */}
-                      {otherAttachments.map((file, index) => (
-                        <MessageAttachment
-                          key={file.id || `${file.name}-other-${index}`}
-                          file={file}
-                          messageId={String(message.id)}
-                          senderId={String(message.senderId ?? "")}
-                          canOpenViewOnce={!message.mine}
-                          onViewOnceOpened={onViewOnceOpened}
-                          onRetry={(failedFile) => {
-                            onRetryAttachment?.(
-                              [failedFile as RetryAttachment],
-                              message
-                            );
-                          }}
-                        />
-                      ))}
-                    </>
-                  )}
+                            {failedImages.length > 0 && (
+                              <button
+                                type="button"
+                                className="chat-attachment-retry"
+                                title={`${failedImages.length} image upload(s) failed. Click to retry.`}
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+
+                                  onRetryAttachment?.(failedImages, message);
+                                }}
+                              >
+                                <ExclamationCircleFilled />
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* VIDEO, AUDIO, DOCUMENTS AND OTHER FILES */}
+                        {otherAttachments.map((file, index) => (
+                          <MessageAttachment
+                            key={file.id || `${file.name}-other-${index}`}
+                            file={file}
+                            messageId={String(message.id)}
+                            senderId={String(message.senderId ?? "")}
+                            canOpenViewOnce={!message.mine}
+                            onViewOnceOpened={onViewOnceOpened}
+                            onRetry={(failedFile) => {
+                              onRetryAttachment?.(
+                                [failedFile as RetryAttachment],
+                                message
+                              );
+                            }}
+                          />
+                        ))}
+                      </>
+                    )
+                  }
 
                   {/* MESSAGE TIME AND DELIVERY STATUS */}
                   <div className="message-meta">

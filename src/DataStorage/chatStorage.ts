@@ -19,9 +19,14 @@ export interface LocalChatMessage {
     senderId?: string;
     mine: boolean;
   }
-   deleted?: boolean;
+  deleted?: boolean;
   deletedForEveryone?: boolean;
   deletedAt?: number;
+  receiverId?: string;
+  messageType?: string;
+  callType?: "AUDIO" | "VIDEO";
+  callStatus?: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED";
+  duration?: number;
 }
 
 export interface LocalConversation {
@@ -41,9 +46,9 @@ export interface LocalConversation {
   isGroup?: boolean;
   updatedAt: number;
   pinnedMessages?: {
-  messageId: string;
-  pinnedAt: number;
-}[];
+    messageId: string;
+    pinnedAt: number;
+  }[];
 }
 
 class ChatDatabase extends Dexie {
