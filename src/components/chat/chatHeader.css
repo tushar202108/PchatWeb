@@ -22,3 +22,28 @@
   outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
+
+.chat-header-call-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-right: 12px;
+  flex-shrink: 0;
+}
+
+.chat-header-call-btn {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  border-radius: 50%;
+  font-size: 17px;
+}
+
+.chat-header-call-btn:hover {
+  color: var(--primary) !important;
+  background: var(--surface-hover) !important;
+}

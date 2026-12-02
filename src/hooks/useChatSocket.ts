@@ -16,6 +16,9 @@ interface UseChatSocketProps {
   userAcknowledge?: (status: any) => void;
   onIncomingGroupMessage?: (status: any) => void;
   onGroupCreated?: (notification: any) => void;
+
+  // Calling
+  onCallSignal?: (signal: any) => void;
 }
 
 export const useChatSocket = ({
@@ -25,22 +28,30 @@ export const useChatSocket = ({
   onIncomingMessage,
   onUserStatus,
   existingOnlineUser,
-  userAcknowledge, onIncomingGroupMessage,onGroupCreated,
+  userAcknowledge,
+  onIncomingGroupMessage,
+  onGroupCreated,
+  onCallSignal,
 }: UseChatSocketProps) => {
 
-  // Keep the latest callbacks without restarting subscriptions.
   const callbacksRef = useRef({
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge, onIncomingGroupMessage, onGroupCreated,
+    userAcknowledge,
+    onIncomingGroupMessage,
+    onGroupCreated,
+    onCallSignal,
   });
 
   callbacksRef.current = {
     onIncomingMessage,
     onUserStatus,
     existingOnlineUser,
-    userAcknowledge, onIncomingGroupMessage,onGroupCreated,
+    userAcknowledge,
+    onIncomingGroupMessage,
+    onGroupCreated,
+    onCallSignal,
   };
 
   useEffect(() => {
@@ -99,6 +110,8 @@ export const useChatSocket = ({
         }
       }
     );
+
+    // 5. Group messages
     const unsubscribeGroupMessages = subscribe(
       "/user/queue/group",
       (message) => {
@@ -106,32 +119,43 @@ export const useChatSocket = ({
           const received = JSON.parse(message.body);
           callbacksRef.current.onIncomingGroupMessage?.(received);
         } catch (error) {
-          console.error("Incoming message error:", error);
+          console.error("Incoming group message error:", error);
         }
       }
     );
+
     // 6. Group-created notifications
-console.log("Subscribing to notification destination...");
+    const unsubscribeGroupNotifications = subscribe(
+      "/user/queue/notifications",
+      (message) => {
+        try {
+          const notification = JSON.parse(message.body);
 
-const unsubscribeGroupNotifications = subscribe(
-  "/user/queue/notifications",
-  (message) => {
-    console.log("Notification WebSocket received:", message.body);
-
-    try {
-      const notification = JSON.parse(message.body);
-
-      console.log("Notification type:", notification.type);
-
-      if (notification.type === "GROUP_CREATED") {
-        console.log("Calling loadMyGroups now...");
-        callbacksRef.current.onGroupCreated?.(notification);
+          if (notification.type === "GROUP_CREATED") {
+            callbacksRef.current.onGroupCreated?.(notification);
+          }
+        } catch (error) {
+          console.error("Group notification error:", error);
+        }
       }
-    } catch (error) {
-      console.error("Group notification error:", error);
-    }
-  }
-);
+    );
+
+    // 7. Incoming call signals
+    const unsubscribeCallSignals = subscribe(
+      "/user/queue/call",
+      (message) => {
+        try {
+          const signal = JSON.parse(message.body);
+
+          console.log("Incoming call signal:", signal);
+
+          callbacksRef.current.onCallSignal?.(signal);
+        } catch (error) {
+          console.error("Call signal error:", error);
+        }
+      }
+    );
+
     return () => {
       console.log("Unsubscribing from chat WebSocket destinations...");
 
@@ -141,6 +165,7 @@ const unsubscribeGroupNotifications = subscribe(
       unsubscribeAcknowledgements?.();
       unsubscribeGroupMessages?.();
       unsubscribeGroupNotifications?.();
+      unsubscribeCallSignals?.();
     };
 
   }, [connected, localDataLoaded, subscribe]);

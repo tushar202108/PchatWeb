@@ -3,17 +3,15 @@ import {
   useCallback,
   useMemo, useEffect,
   useState,
+  useRef,
 } from "react";
-import { Layout, Modal, message as antdMessage } from "antd";
+import { Avatar, Button, Layout, Modal, message as antdMessage } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { EmojiClickData } from "emoji-picker-react";
-
 import { useAuth } from "../context/authContext";
 import { useWebSocket } from "../context/WebSocketContext";
-
 import { useChatHandlers } from "../hooks/useChatHandlers";
 import { useChatSocket } from "../hooks/useChatSocket";
-
 import { useChatState } from "../hooks/chats/useChatState";
 import { useChatData } from "../hooks/chats/useChatData";
 import { useChatPersistence } from "../hooks/chats/useChatPersistence";
@@ -22,45 +20,37 @@ import { useChatForwarding } from "../hooks/chats/useChatForwarding";
 import { useChatConversationActions } from "../hooks/chats/useChatConversationActions";
 import { useChatWallpaper } from "../hooks/chats/useChatWallpaper";
 import { useChatNotifications } from "../hooks/chats/useChatNotifications";
-
+import { callService, type CallType, } from "../services/Calling/callService";
 import ChatSidebar from "../components/chat/ChatSidebar";
 import ChatHeader from "../components/chat/ChatHeader";
 import MessageList from "../components/chat/MessageList";
 import MessageComposer from "../components/chat/MessageComposer";
 import EmptyChat from "../components/chat/EmptyChat";
-
 import NewChatModal from "../components/modals/NewChatModal";
 import CreateGroupModal from "../components/modals/CreateGroupModal";
-
 import type { NewChatContact } from "../types/NewChatModal.types";
-
 import { useDeletionMessage } from "../components/DeletetionMessage";
 import MessageSelectionToolbar from "../components/Actions/MessageSelectionToolbar";
 import ForwardMessageModal from "../components/ForwardMessageModal/ForwardMessageModal";
-
 import GroupInfoModal from "../components/Group/GroupInfoModal";
 import ConversationDetailsDrawer from "../components/sideDrawer/ConversationDetailsDrawer";
-
+import { useWebRTCCall } from "../hooks/useWebRTCCall";
 import type {
   ChatMessage,
   Conversation,
   PinnedMessage,
 } from "../types/chats.type";
-
 import type {
   ProfileMenuAction,
 } from "../types/profileMenu.types";
-
 import {
   localChatService,
 } from "../services/localChatService";
 import { tokenStore } from "../Axios/axiosService";
-
 import sys from "../constant/navigation.json";
 import "../index.css";
 import { groupService } from "../services/groupServices";
-import { PushpinOutlined } from "@ant-design/icons";
-
+import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, PushpinOutlined, UserOutlined, VideoCameraAddOutlined, VideoCameraOutlined } from "@ant-design/icons";
 const { Sider, Content } = Layout;
 
 export default function ChatPage() {
@@ -71,6 +61,30 @@ export default function ChatPage() {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [viewOnce, setViewOnce] = useState(false);
   const userEmail = String(user?.email ?? "");
+  const [incomingCall, setIncomingCall] = useState<any>(null);
+  const [activeCall, setActiveCall] = useState<{
+    callId: string;
+    receiverId: string;
+    callType: CallType;
+    status: "RINGING" | "ACCEPTED";
+    callerName?: string;
+  } | null>(null);
+  const {
+    localStream,
+    remoteStream,
+    mediaError,
+    isMuted,
+    isCameraOff,
+    prepareOutgoingCall,
+    acceptIncomingMedia,
+    handleWebRTCSignal,
+    cleanup: cleanupWebRTC,
+    toggleMute,
+    toggleCamera,
+  } = useWebRTCCall();
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const {
     conversations,
     setConversations,
@@ -193,6 +207,7 @@ export default function ChatPage() {
     setExistingOnlineUsers,
     downloadIncomingAttachments,
   });
+
   const handleIncomingSocketMessage = useCallback(
     (received: any) => {
       if (received?.type === "GROUP_CREATED") {
@@ -205,13 +220,96 @@ export default function ChatPage() {
     },
     [handleIncomingMessage, loadMyGroups]
   );
-    const handleIncomingGroupMessage = useCallback(
+
+  const handleIncomingGroupMessage = useCallback(
     (received: any) => {
       console.log("🔥 GROUP MESSAGE RECEIVED:", received);
       handleIncomingMessage(received);
     },
     [handleIncomingMessage]
   );
+  const handleIncomingCallSignal = useCallback(
+    (signal: any) => {
+      console.log("Call signal received:", signal);
+
+      switch (signal.signalType) {
+        case "CALL_REQUEST": {
+          if (activeCall || incomingCall) {
+            callService.sendSignal({
+              callId: signal.callId,
+              receiverId: signal.senderId,
+              signalType: "CALL_BUSY",
+              callType: signal.callType,
+              data: {},
+            });
+            return;
+          }
+
+          setIncomingCall({
+            callId: signal.callId,
+            callerId: signal.senderId,
+            callType: signal.callType,
+          });
+
+          break;
+        }
+
+        case "CALL_ACCEPT": {
+          setActiveCall((current) => {
+            if (!current || current.callId !== signal.callId) return current;
+
+            return {
+              ...current,
+              status: "ACCEPTED",
+            };
+          });
+
+          void handleWebRTCSignal(signal);
+          break;
+        }
+
+        case "CALL_OFFER":
+        case "CALL_ANSWER":
+        case "ICE_CANDIDATE": {
+          void handleWebRTCSignal(signal);
+          break;
+        }
+
+        case "CALL_REJECT":
+        case "CALL_BUSY":
+        case "CALL_END": {
+          setActiveCall((current) =>
+            current?.callId === signal.callId ? null : current
+          );
+
+          setIncomingCall((current: any) =>
+            current?.callId === signal.callId ? null : current
+          );
+
+          cleanupWebRTC();
+
+          if (signal.signalType === "CALL_REJECT") {
+            antdMessage.info("Call was rejected");
+          } else if (signal.signalType === "CALL_BUSY") {
+            antdMessage.info("User is busy");
+          }
+
+          break;
+        }
+
+        default:
+          console.warn("Unknown call signal:", signal);
+      }
+    },
+    [
+      activeCall,
+      incomingCall,
+      handleWebRTCSignal,
+      cleanupWebRTC,
+    ]
+  );
+
+
   useChatSocket({
     connected,
     localDataLoaded,
@@ -221,6 +319,7 @@ export default function ChatPage() {
     onUserStatus: handleUserStatus,
     existingOnlineUser: handleExistingUserStatus,
     userAcknowledge: handleUserAcknowledge,
+    onCallSignal: handleIncomingCallSignal,
   });
   const {
     toggleArchive,
@@ -247,7 +346,6 @@ export default function ChatPage() {
     setSidebarQuery,
     sendReadAcknowledgement,
   });
-
   const { handleWallpaperChange } = useChatWallpaper({
     userId,
     conversationId: selected?.id ?? "",
@@ -784,9 +882,131 @@ export default function ChatPage() {
     });
   };
 
+  const startCall = useCallback(
+    (callType: CallType) => {
+      if (!selected || selected.isGroup || !selected.username) return;
+
+      if (!connected) {
+        antdMessage.error("Not connected to server");
+        return;
+      }
+
+      if (activeCall || incomingCall) {
+        antdMessage.warning("You are already in a call");
+        return;
+      }
+
+      const callId = crypto.randomUUID();
+      const receiverId = String(selected.username);
+
+      prepareOutgoingCall({
+        callId,
+        peerId: receiverId,
+        callType,
+      });
+
+      setActiveCall({
+        callId,
+        receiverId,
+        callType,
+        status: "RINGING",
+        callerName: selected.name,
+      });
+
+      callService.sendSignal({
+        callId,
+        receiverId,
+        signalType: "CALL_REQUEST",
+        callType,
+        data: {},
+      });
+    },
+    [
+      selected,
+      connected,
+      activeCall,
+      incomingCall,
+      prepareOutgoingCall,
+    ]
+  );
+  
+  const acceptIncomingCall = useCallback(async () => {
+    if (!incomingCall) return;
+
+    const { callId, callerId, callType } = incomingCall;
+
+    await acceptIncomingMedia({
+      callId,
+      peerId: callerId,
+      callType,
+    });
+
+    setActiveCall({
+      callId,
+      receiverId: callerId,
+      callType,
+      status: "ACCEPTED",
+      callerName: callerId,
+    });
+
+    setIncomingCall(null);
+  }, [incomingCall, acceptIncomingMedia]);
+
+  const rejectIncomingCall = useCallback(() => {
+    if (!incomingCall) return;
+
+    callService.sendSignal({
+      callId: incomingCall.callId,
+      receiverId: incomingCall.callerId,
+      signalType: "CALL_REJECT",
+      callType: incomingCall.callType,
+      data: {},
+    });
+
+    setIncomingCall(null);
+  }, [incomingCall]);
+
+  const endActiveCall = useCallback(() => {
+    if (!activeCall) return;
+
+    callService.sendSignal({
+      callId: activeCall.callId,
+      receiverId: activeCall.receiverId,
+      signalType: "CALL_END",
+      callType: activeCall.callType,
+      data: {},
+    });
+
+    cleanupWebRTC();
+    setActiveCall(null);
+  }, [activeCall, cleanupWebRTC]);
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+      void remoteVideoRef.current.play().catch(console.error);
+    }
+
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      void remoteAudioRef.current.play().catch(console.error);
+    }
+  }, [remoteStream]);
+
   useEffect(() => {
     setReplyingTo(null);
   }, [selected?.id]);
+
+  useEffect(() => {
+    return () => {
+      cleanupWebRTC();
+    };
+  }, [cleanupWebRTC]);
 
   return (
     <div className="app-shell">
@@ -863,6 +1083,8 @@ export default function ChatPage() {
                     setDetailsOpen(true);
                   }
                 }}
+                onAudioCall={() => startCall("AUDIO")}
+                onVideoCall={() => startCall("VIDEO")}
               />
               {pinnedMessages.length > 0 && (
                 <div className="pinned-messages-bar">
@@ -1042,6 +1264,129 @@ export default function ChatPage() {
       </Layout>
 
       {deletionModal}
+      <Modal
+        open={Boolean(activeCall || incomingCall)}
+        centered
+        closable={false}
+        footer={null}
+        maskClosable={false}
+        width={380}
+        className="calling-modal"
+      >
+        {activeCall && (
+          <div className="calling-screen">
+            {activeCall.callType === "VIDEO" ? (
+              <div className="call-video-container">
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  className="remote-video"
+                />
+
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="local-video"
+                />
+
+                {!remoteStream && (
+                  <div className="video-waiting">
+                    <Avatar size={80} icon={<UserOutlined />} />
+                    <h3>{activeCall.callerName || activeCall.receiverId}</h3>
+                    <p>
+                      {activeCall.status === "RINGING"
+                        ? "Calling..."
+                        : "Connecting video..."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <Avatar size={100} icon={<UserOutlined />} />
+                <h2>{activeCall.callerName || activeCall.receiverId}</h2>
+
+                <p>
+                  {activeCall.status === "RINGING"
+                    ? "Calling..."
+                    : remoteStream
+                      ? "Connected"
+                      : "Connecting..."}
+                </p>
+
+                <audio ref={remoteAudioRef} autoPlay />
+              </>
+            )}
+
+            {mediaError && (
+              <p className="call-error">{mediaError}</p>
+            )}
+
+            <div className="call-controls">
+              <Button
+                shape="circle"
+                size="large"
+                onClick={toggleMute}
+                disabled={!localStream}
+              >
+                {isMuted ? <AudioMutedOutlined /> : <AudioOutlined />}
+              </Button>
+
+              {activeCall.callType === "VIDEO" && (
+                <Button
+                  shape="circle"
+                  size="large"
+                  onClick={toggleCamera}
+                  disabled={!localStream}
+                >
+                  {isCameraOff ? <VideoCameraAddOutlined /> : <VideoCameraOutlined />}
+                </Button>
+              )}
+
+              <Button
+                danger
+                shape="circle"
+                size="large"
+                onClick={endActiveCall}
+              >
+                <PhoneOutlined />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!activeCall && incomingCall && (
+          <div className="calling-screen">
+            <Avatar size={100} icon={<UserOutlined />} />
+
+            <h2>{incomingCall.callerId}</h2>
+            <p>Incoming {incomingCall.callType} Call</p>
+
+            <div className="incoming-call-actions">
+              <Button
+                danger
+                shape="circle"
+                size="large"
+                onClick={rejectIncomingCall}
+              >
+                <PhoneOutlined />
+              </Button>
+
+              <Button
+                type="primary"
+                shape="circle"
+                size="large"
+                onClick={acceptIncomingCall}
+              >
+                <PhoneOutlined />
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

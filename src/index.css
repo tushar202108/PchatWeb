@@ -3079,9 +3079,291 @@ select,
 .chat-sidebar-inner::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--primary, var(--text-primary, #ffffff)) 28%, transparent);
 }
+.incoming-call-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 10px;
+  text-align: center;
+}
 
+.incoming-call-content h2 {
+  margin: 8px 0 0;
+  color: var(--text-primary);
+}
 
+.incoming-call-content p {
+  color: var(--text-secondary);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 
+.incoming-call-actions {
+  display: flex;
+  justify-content: center;
+  gap: 35px;
+  margin-top: 22px;
+}
+
+.incoming-call-actions .ant-btn {
+  width: 52px;
+  height: 52px;
+}
+/* Override Ant Design v5 modal container & elevation token using active theme */
+.calling-modal {
+  --ant-color-bg-elevated: var(--surface-strong);
+}
+
+.calling-modal .ant-modal-container,
+.calling-modal .ant-modal-content,
+.ant-modal.calling-modal .ant-modal-content {
+  position: relative !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border-radius: 24px !important;
+  background: var(--bg-gradient, var(--bg-main)) !important;
+  background-color: var(--bg-main) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Subtle dark glass layer over --bg-gradient so text/icons stay crisp on all themes */
+.calling-modal .ant-modal-content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--surface-soft);
+  pointer-events: none;
+}
+
+.calling-modal .ant-modal-body,
+.ant-modal.calling-modal .ant-modal-body {
+  position: relative;
+  z-index: 1;
+  padding: 36px 28px 34px !important;
+  background: transparent !important;
+}
+
+/* Main calling layout */
+.calling-screen,
+.incoming-call-content {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+/* Avatar with theme accent glow */
+.calling-screen .ant-avatar,
+.incoming-call-content .ant-avatar {
+  position: relative;
+  margin-bottom: 10px;
+  background: var(--primary-soft) !important;
+  border: 2px solid var(--primary-border) !important;
+  color: var(--primary-hover) !important;
+  box-shadow:
+    0 0 0 8px var(--primary-soft),
+    var(--bubble-shadow);
+  animation: callAvatarPulse 2.2s ease-in-out infinite;
+}
+
+.calling-screen .ant-avatar .anticon,
+.incoming-call-content .ant-avatar .anticon {
+  font-size: 42px;
+}
+
+/* Caller name */
+.calling-screen h2,
+.incoming-call-content h2 {
+  margin: 6px 0 0 !important;
+  max-width: 100%;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary) !important;
+  overflow-wrap: anywhere;
+}
+
+/* Status ("Calling...", "Connected", "Incoming ...") */
+.calling-screen p,
+.incoming-call-content p {
+  margin: 0 !important;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-secondary) !important;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Call type pill ("Audio Call" / "Video Call") */
+.calling-screen > span {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary) !important;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* Base circular call action buttons */
+.calling-screen .ant-btn,
+.incoming-call-actions .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border: none !important;
+  font-size: 22px;
+  color: var(--primary-text) !important;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+.calling-screen .ant-btn {
+  margin-top: 28px;
+}
+
+.calling-screen .ant-btn:hover,
+.incoming-call-actions .ant-btn:hover {
+  transform: translateY(-2px) scale(1.05);
+  filter: brightness(1.08);
+}
+
+.calling-screen .ant-btn:active,
+.incoming-call-actions .ant-btn:active {
+  transform: scale(0.95);
+}
+
+/* End / Reject call button */
+.calling-screen .ant-btn-dangerous,
+.incoming-call-actions .ant-btn-dangerous {
+  background: var(--danger) !important;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.calling-screen .ant-btn-dangerous .anticon-phone,
+.incoming-call-actions .ant-btn-dangerous .anticon-phone {
+  transform: rotate(135deg);
+}
+
+/* Accept call button */
+.calling-screen .ant-btn-primary,
+.incoming-call-actions .ant-btn-primary {
+  background: var(--success) !important;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--success) 38%, transparent);
+  animation: acceptBtnPulse 1.8s ease-in-out infinite;
+}
+
+/* Incoming call button row */
+.incoming-call-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  margin-top: 22px;
+}
+
+@keyframes callAvatarPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 8px var(--primary-soft),
+      var(--bubble-shadow);
+  }
+  50% {
+    box-shadow:
+      0 0 0 15px transparent,
+      var(--bubble-shadow);
+  }
+}
+
+@keyframes acceptBtnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--primary-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+.call-video-container {
+  position: relative;
+  width: 100%;
+  height: 390px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #101010;
+}
+
+.remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #101010;
+}
+
+.local-video {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 110px;
+  height: 145px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid white;
+  background: #252525;
+  z-index: 2;
+}
+
+.video-waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: white;
+}
+
+.video-waiting h3,
+.video-waiting p {
+  margin: 0;
+  color: white;
+}
+
+.call-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 25px;
+}
+
+.call-controls .ant-btn {
+  width: 52px;
+  height: 52px;
+}
+
+.call-error {
+  color: #e53935;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 
 
 

@@ -5,6 +5,8 @@ import {
   ArrowLeftOutlined,
   TeamOutlined,
   UserOutlined,
+  PhoneOutlined,
+  VideoCameraOutlined,
 } from "@ant-design/icons";
 
 import type { Conversation } from "../../types/chats.type";
@@ -16,6 +18,8 @@ interface Props {
   onlineUsers: string[];
   onBack: () => void;
   onOpenDetails: () => void;
+  onAudioCall: () => void;
+  onVideoCall: () => void;
 }
 
 export default function ChatHeader({
@@ -23,6 +27,8 @@ export default function ChatHeader({
   onlineUsers,
   onBack,
   onOpenDetails,
+  onAudioCall,
+  onVideoCall,
 }: Props) {
   const [profileImage, setProfileImage] = useState("");
 
@@ -67,24 +73,21 @@ export default function ChatHeader({
       cancelled = true;
     };
   }, [peerUserId]);
-  console.log("HEADER PROFILE DEBUG:", {
-  selectedId: selected.id,
-  conversationId: (selected as any).conversationId,
-  userId: selected.userId,
-});
-useEffect(() => {
-  if (isGroup || !peerUserId) return;
 
-  const unsubscribe = ProfileImage.subscribe(
-    (updatedUserId, imageUrl) => {
-      if (updatedUserId === String(peerUserId)) {
-        setProfileImage(imageUrl);
+  useEffect(() => {
+    if (isGroup || !peerUserId) return;
+
+    const unsubscribe = ProfileImage.subscribe(
+      (updatedUserId, imageUrl) => {
+        if (updatedUserId === String(peerUserId)) {
+          setProfileImage(imageUrl);
+        }
       }
-    }
-  );
+    );
 
-  return unsubscribe;
-}, [peerUserId, isGroup]);
+    return unsubscribe;
+  }, [peerUserId, isGroup]);
+
   return (
     <div className="chat-header">
       <Button
@@ -128,6 +131,28 @@ useEffect(() => {
           </div>
         </div>
       </button>
+
+      {!isGroup && (
+        <div className="chat-header-call-actions">
+          <Button
+            type="text"
+            icon={<PhoneOutlined />}
+            className="chat-header-call-btn"
+            title="Voice call"
+            aria-label="Start voice call"
+            onClick={onAudioCall}
+          />
+
+          <Button
+            type="text"
+            icon={<VideoCameraOutlined />}
+            className="chat-header-call-btn"
+            title="Video call"
+            aria-label="Start video call"
+            onClick={onVideoCall}
+          />
+        </div>
+      )}
     </div>
   );
 }
