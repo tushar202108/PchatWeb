@@ -296,4 +296,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+   {
+    id: 28,
+    title: "V-0.2.0",
+    date: "Dec 02, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Calling Feature Implemented",
+      },
+    ],
+  },
 ];
