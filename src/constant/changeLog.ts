@@ -298,7 +298,7 @@ export const CHANGELOG_DATA = [
   },
    {
     id: 28,
-    title: "V-0.2.0",
+    title: "V-0.1.2",
     date: "Dec 02, 2026", 
     tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
     logs: [
@@ -309,7 +309,7 @@ export const CHANGELOG_DATA = [
   },
    {
     id: 29,
-    title: "V-0.3.0",
+    title: "V-0.1.3",
     date: "Dec 02, 2026", 
     tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
     logs: [
@@ -320,7 +320,7 @@ export const CHANGELOG_DATA = [
   },
    {
     id: 30,
-    title: "V-0.4.0",
+    title: "V-0.1.4",
     date: "Dec 02, 2026", 
     tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
     logs: [
