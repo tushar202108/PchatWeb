@@ -1,3 +1,4 @@
+
 import { useCallback, useRef, useState } from "react";
 import {
   callService,
@@ -47,30 +48,91 @@ export function useWebRTCCall() {
     []
   );
 
-  const getLocalMedia = useCallback(async () => {
-    if (localStreamRef.current) {
-      return localStreamRef.current;
+  // Request media only once per call.
+  const getLocalMedia = useCallback(async (callType: CallType) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error(
+        "Media access is unavailable. Check that the app is running in a secure context."
+      );
     }
 
-    const call = callInfoRef.current;
-    if (!call) throw new Error("Call information is missing.");
+    const existingStream = localStreamRef.current;
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: call.callType === "VIDEO"
-        ? {
-            facingMode: "user",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          }
-        : false,
-    });
+    if (
+      existingStream &&
+      existingStream.getTracks().some((track) => track.readyState === "live")
+    ) {
+      return existingStream;
+    }
 
-    localStreamRef.current = stream;
-    setLocalStream(stream);
-    setMediaError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video:
+          callType === "VIDEO"
+            ? {
+                facingMode: "user",
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              }
+            : false,
+      });
 
-    return stream;
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      setMediaError(null);
+
+      console.log(
+        "Media devices:",
+        stream.getTracks().map((track) => ({
+          kind: track.kind,
+          label: track.label,
+          enabled: track.enabled,
+          readyState: track.readyState,
+        }))
+      );
+
+      return stream;
+    } catch (error: any) {
+      console.error("Media access error:", error.name, error.message);
+
+      if (error.name === "NotFoundError") {
+        throw new Error(
+          callType === "VIDEO"
+            ? "Microphone or camera not found. Check your connected devices."
+            : "Microphone not found. Connect or select a microphone."
+        );
+      }
+
+      if (
+        error.name === "NotAllowedError" ||
+        error.name === "PermissionDeniedError"
+      ) {
+        throw new Error(
+          "Microphone or camera permission denied. Allow access in your app settings."
+        );
+      }
+
+      if (error.name === "NotReadableError") {
+        throw new Error(
+          "Microphone or camera is being used by another application."
+        );
+      }
+
+      if (error.name === "OverconstrainedError") {
+        throw new Error(
+          "The selected microphone or camera does not support the requested settings."
+        );
+      }
+
+      throw new Error(
+        error.message || "Unable to access microphone or camera."
+      );
+    }
   }, []);
 
   const createPeerConnection = useCallback(async () => {
@@ -79,9 +141,14 @@ export function useWebRTCCall() {
     }
 
     const call = callInfoRef.current;
-    if (!call) throw new Error("Call information is missing.");
+    if (!call) {
+      throw new Error("Call information is missing.");
+    }
 
-    const stream = await getLocalMedia();
+    // Reuse the already-requested stream.
+    const stream =
+      localStreamRef.current ?? (await getLocalMedia(call.callType));
+
     const pc = new RTCPeerConnection(ICE_SERVERS);
 
     stream.getTracks().forEach((track) => {
@@ -97,40 +164,37 @@ export function useWebRTCCall() {
     };
 
     pc.ontrack = (event) => {
+      if (event.streams?.[0]) {
+        remoteStreamRef.current = event.streams[0];
+        setRemoteStream(event.streams[0]);
+        return;
+      }
+
       let incomingStream = remoteStreamRef.current;
 
       if (!incomingStream) {
         incomingStream = new MediaStream();
         remoteStreamRef.current = incomingStream;
-        setRemoteStream(incomingStream);
       }
 
-      const alreadyAdded = incomingStream
-        .getTracks()
-        .some((track) => track.id === event.track.id);
-
-      if (!alreadyAdded) {
+      if (
+        !incomingStream.getTracks().some(
+          (track) => track.id === event.track.id
+        )
+      ) {
         incomingStream.addTrack(event.track);
       }
 
-      // Also handle browsers that provide the complete stream.
-      if (event.streams[0]) {
-        event.streams[0].getTracks().forEach((track) => {
-          if (!incomingStream!.getTracks().some((item) => item.id === track.id)) {
-            incomingStream!.addTrack(track);
-          }
-        });
-      }
+      setRemoteStream(incomingStream);
     };
 
     pc.onconnectionstatechange = () => {
       console.log("WebRTC connection state:", pc.connectionState);
 
-      if (
-        pc.connectionState === "failed" ||
-        pc.connectionState === "closed"
-      ) {
-        console.warn("WebRTC connection ended:", pc.connectionState);
+      if (pc.connectionState === "failed") {
+        setMediaError(
+          "Connection failed. Check your internet connection and try again."
+        );
       }
     };
 
@@ -142,22 +206,25 @@ export function useWebRTCCall() {
     return pc;
   }, [getLocalMedia, sendSignal]);
 
-  const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
-    if (!pc.remoteDescription) return;
+  const flushPendingCandidates = useCallback(
+    async (pc: RTCPeerConnection) => {
+      if (!pc.remoteDescription) return;
 
-    const candidates = [...pendingCandidatesRef.current];
-    pendingCandidatesRef.current = [];
+      const candidates = [...pendingCandidatesRef.current];
+      pendingCandidatesRef.current = [];
 
-    for (const candidate of candidates) {
-      try {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch (error) {
-        console.error("Unable to add queued ICE candidate:", error);
+      for (const candidate of candidates) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (error) {
+          console.error("Unable to add queued ICE candidate:", error);
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
-  // Call this when the caller receives CALL_ACCEPT.
+  // Caller starts WebRTC after receiving CALL_ACCEPT.
   const startCallerMedia = useCallback(async () => {
     try {
       const pc = await createPeerConnection();
@@ -170,41 +237,55 @@ export function useWebRTCCall() {
       });
     } catch (error) {
       console.error("Unable to start caller WebRTC:", error);
+
       setMediaError(
         error instanceof Error ? error.message : "Unable to start call."
       );
     }
   }, [createPeerConnection, sendSignal]);
 
-  // Call this when the receiver presses Accept.
+  // Receiver presses Accept.
   const acceptIncomingMedia = useCallback(
     async (call: WebRTCCallInfo) => {
-      try {
-        callInfoRef.current = call;
-        pendingCandidatesRef.current = [];
+      callInfoRef.current = call;
+      pendingCandidatesRef.current = [];
+      setMediaError(null);
 
-        await getLocalMedia();
+      try {
+        // Request microphone/camera once, using the correct call type.
+        await getLocalMedia(call.callType);
+
+        // This reuses the stream above; it does not request media again.
         await createPeerConnection();
 
+        // Tell caller to start sending the offer.
         sendSignal("CALL_ACCEPT", {});
       } catch (error) {
         console.error("Unable to access call media:", error);
 
-        setMediaError(
+        const message =
           error instanceof Error
             ? error.message
-            : "Microphone or camera access failed."
-        );
+            : "Microphone or camera permission failed.";
 
-        sendSignal("CALL_REJECT", {
-          reason: "MEDIA_PERMISSION_DENIED",
-        });
+        setMediaError(message);
+
+        peerConnectionRef.current?.close();
+        peerConnectionRef.current = null;
+
+        localStreamRef.current?.getTracks().forEach((track) => track.stop());
+        localStreamRef.current = null;
+        setLocalStream(null);
+
+        callInfoRef.current = null;
+        pendingCandidatesRef.current = [];
+
+        throw new Error(message);
       }
     },
     [createPeerConnection, getLocalMedia, sendSignal]
   );
 
-  // Call this for CALL_ACCEPT, CALL_OFFER, CALL_ANSWER and ICE_CANDIDATE.
   const handleWebRTCSignal = useCallback(
     async (signal: any) => {
       const call = callInfoRef.current;
@@ -220,7 +301,6 @@ export function useWebRTCCall() {
 
           case "CALL_OFFER": {
             const pc = await createPeerConnection();
-
             const offer = signal.data?.sdp ?? signal.data;
 
             await pc.setRemoteDescription(

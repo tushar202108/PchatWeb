@@ -3,7 +3,7 @@ const {
   app,
   BrowserWindow,
   ipcMain,
-  Menu,
+  Menu,session ,
   dialog, nativeImage,
 } = require("electron");
 const path = require("path");
@@ -602,6 +602,17 @@ function createWindow() {
    const iconPath = path.resolve(
   __dirname,
   "../Assets/chatLogo.ico"
+);
+session.defaultSession.setPermissionRequestHandler(
+  (_webContents, permission, callback) => {
+    const allowedPermissions = [
+      "media",
+      "microphone",
+      "camera",
+    ];
+
+    callback(allowedPermissions.includes(permission));
+  }
 );
 const appIcon = nativeImage.createFromPath(iconPath);
 mainWindow = new BrowserWindow({

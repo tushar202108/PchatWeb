@@ -85,6 +85,7 @@ export default function ChatPage() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
+  const ringtoneRef = useRef<HTMLAudioElement | null>(null);
   const {
     conversations,
     setConversations,
@@ -929,12 +930,65 @@ export default function ChatPage() {
       prepareOutgoingCall,
     ]
   );
-  
-  const acceptIncomingCall = useCallback(async () => {
-    if (!incomingCall) return;
+  //-------------------Incoming Ringtne -----------------------------------
+useEffect(() => {
+  if (!ringtoneRef.current) {
+    ringtoneRef.current = new Audio(
+      `${import.meta.env.BASE_URL}ringtone.mp3`
+    );
 
-    const { callId, callerId, callType } = incomingCall;
+    ringtoneRef.current.loop = true;
+    ringtoneRef.current.volume = 0.7;
+  }
 
+  const ringtone = ringtoneRef.current;
+
+  if (incomingCall) {
+    ringtone.currentTime = 0;
+
+    void ringtone.play().catch((error) => {
+      console.warn("Ringtone playback was blocked:", error);
+    });
+  } else {
+    ringtone.pause();
+    ringtone.currentTime = 0;
+  }
+
+  return () => {
+    ringtone.pause();
+    ringtone.currentTime = 0;
+  };
+}, [incomingCall]);
+//------------------Phone tring tring Sound ---------------------------------
+useEffect(() => {
+  if (!activeCall || activeCall.status !== "RINGING") {
+    return;
+  }
+
+  const ringback = new Audio(
+    `${import.meta.env.BASE_URL}RingBack.mp3`
+  );
+
+  ringback.loop = true;
+  ringback.volume = 0.7;
+
+  ringback.play().catch((error) => {
+    console.warn("Unable to play ringback:", error);
+  });
+
+  return () => {
+    ringback.pause();
+    ringback.currentTime = 0;
+  };
+}, [activeCall?.callId, activeCall?.status]);
+
+
+ const acceptIncomingCall = useCallback(async () => {
+  if (!incomingCall) return;
+
+  const { callId, callerId, callType } = incomingCall;
+
+  try {
     await acceptIncomingMedia({
       callId,
       peerId: callerId,
@@ -950,7 +1004,15 @@ export default function ChatPage() {
     });
 
     setIncomingCall(null);
-  }, [incomingCall, acceptIncomingMedia]);
+  } catch (error) {
+    antdMessage.error(
+      error instanceof Error
+        ? error.message
+        : "Please allow microphone/camera permission."
+    );
+  }
+}, [incomingCall, acceptIncomingMedia]);
+
 
   const rejectIncomingCall = useCallback(() => {
     if (!incomingCall) return;
