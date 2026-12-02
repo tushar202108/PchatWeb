@@ -307,4 +307,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+   {
+    id: 29,
+    title: "V-0.3.0",
+    date: "Dec 02, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Ringtones and Permission accepted",
+      },
+    ],
+  },
 ];
