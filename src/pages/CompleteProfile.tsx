@@ -29,40 +29,76 @@ export default function CompleteProfile() {
     }
   }, [profileImageUrl]);
 
-  const onFinish = async (values: { name: string }) => {
-    setError("");
+  // const onFinish = async (values: { name: string }) => {
+  //   setError("");
 
-    if (!user) {
-      setError("Your session has expired, Please sign in again.");
-      return;
-    }
+  //   if (!user) {
+  //     setError("Your session has expired, Please sign in again.");
+  //     return;
+  //   }
 
-    try {
-      const payload = {
-        name: values.name.trim(),
-        profileImage: photo,
-        userId: user.id,
-      };
+  //   try {
+  //     const payload = {
+  //       name: values.name.trim(),
+  //       profileImage: photo,
+  //       userId: user.id,
+  //     };
 
-      await completeProfile(payload);
+  //     await completeProfile(payload);
 
-      // Broadcast only when the profile picture was changed
-      if (localPhotoSelected.current) {
-        publish("/app/broadcast", {
-          userId: user.id,
-          message: "profileUpdated",
-        });
-      }
+  //     // Broadcast only when the profile picture was changed
+  //     if (localPhotoSelected.current) {
+  //       publish("/app/broadcast", {
+  //         userId: user.id,
+  //         message: "profileUpdated",
+  //       });
+  //     }
 
-      await refreshProfileImage();
-      navigate("/chat", { replace: true });
+  //     await refreshProfileImage();
+  //     navigate("/chat", { replace: true });
 
-    } catch {
-      setError("Unable to save your profile. Please try again.");
-    }
-  };
+  //   } catch {
+  //     setError("Unable to save your profile. Please try again.");
+  //   }
+  // };
 
   // Handle File Upload from Device
+
+const onFinish = async (values: { name: string }) => {
+  setError("");
+
+  if (!user) {
+    setError("Your session has expired, Please sign in again.");
+    return;
+  }
+
+  let saved = false;
+
+  try {
+    const payload = {
+      name: values.name.trim(),
+      userId: String(user.id),
+      profileImage: localPhotoSelected.current && photo ? photo : null,
+    };
+
+    await completeProfile(payload);
+    saved = true;
+
+    if (localPhotoSelected.current) {
+      publish("/app/broadcast", {
+        userId: String(user.id),
+        message: "profileUpdated",
+      });
+    }
+  } catch {
+    setError("Unable to save your profile. Please try again.");
+    return;
+  }
+
+  if (saved) {
+    navigate("/chat", { replace: true });
+  }
+};
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;

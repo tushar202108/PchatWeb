@@ -26,7 +26,7 @@ const { Text } = Typography;
 
 interface Props {
     files: File[];
-    onApply: (files: File[]) => void;
+    onApply: (files: File[]) => void | Promise<void>;
     onCancel: () => void;
 }
 
@@ -76,45 +76,85 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
     const isVideo = currentFile?.type.startsWith("video/");
 
     useEffect(() => {
-        setOverlays([]);
-        setSelectedOverlay(null);
-        setShowStickers(false);
-        setTextValue("");
-        setTrimStart(0);
-        setTrimEnd(0);
-        setVideoDuration(0);
+    let cancelled = false;
+    let url = "";
 
-        if (!currentFile || !isImage) return;
+    setOverlays([]);
+    setSelectedOverlay(null);
+    setShowStickers(false);
+    setTextValue("");
+    setTrimStart(0);
+    setTrimEnd(0);
+    setVideoDuration(0);
 
-        const url = URL.createObjectURL(currentFile);
-        const image = new Image();
+    if (!currentFile || !isImage) return;
 
-        image.onload = () => {
-            const canvas = canvasRef.current;
-            if (!canvas) return;
+    url = URL.createObjectURL(currentFile);
 
-            const scale = Math.min(
-                1,
-                MAX_IMAGE_WIDTH / image.width,
-                MAX_IMAGE_HEIGHT / image.height
-            );
+    const image = new Image();
 
-            canvas.width = Math.round(image.width * scale);
-            canvas.height = Math.round(image.height * scale);
+    const cleanupUrl = () => {
+        if (url) {
+            URL.revokeObjectURL(url);
+            url = "";
+        }
+    };
 
-            canvas.getContext("2d")?.drawImage(
-                image,
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-        };
+    image.onload = () => {
+        if (cancelled) {
+            cleanupUrl();
+            return;
+        }
 
-        image.src = url;
+        const canvas = canvasRef.current;
 
-        return () => URL.revokeObjectURL(url);
-    }, [currentFile, isImage]);
+        if (!canvas) {
+            cleanupUrl();
+            return;
+        }
+
+        const scale = Math.min(
+            1,
+            MAX_IMAGE_WIDTH / image.width,
+            MAX_IMAGE_HEIGHT / image.height
+        );
+
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+            cleanupUrl();
+            return;
+        }
+
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        console.log("Image loaded into editor canvas:", {
+            name: currentFile.name,
+            width: canvas.width,
+            height: canvas.height,
+        });
+
+        cleanupUrl();
+    };
+
+    image.onerror = (error) => {
+        console.error("Failed to load editor image:", currentFile.name, error);
+        cleanupUrl();
+    };
+
+    image.src = url;
+
+    return () => {
+        cancelled = true;
+
+        // Do not revoke while the image is still loading.
+        // onload/onerror will revoke it safely.
+    };
+}, [currentFile, isImage]);
 
 
     useEffect(() => {
@@ -327,7 +367,9 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
             if (!context) throw new Error("Could not create image canvas");
 
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
+            if (!canvas.width || !canvas.height) {
+                throw new Error("Cannot export an empty image");
+            }
             const blob = await new Promise<Blob>((resolve, reject) => {
                 canvas.toBlob(
                     (result) =>
@@ -584,7 +626,13 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
     const exportEditedImage = async (file: File): Promise<File> => {
         const sourceCanvas = canvasRef.current;
         if (!sourceCanvas) throw new Error("Image canvas unavailable");
-
+        if (sourceCanvas.width === 0 || sourceCanvas.height === 0) {
+            throw new Error("Image canvas has invalid dimensions");
+        }
+        console.log("Canvas export dimensions:", {
+    width: sourceCanvas.width,
+    height: sourceCanvas.height,
+});
         const canvas = document.createElement("canvas");
         canvas.width = sourceCanvas.width;
         canvas.height = sourceCanvas.height;
@@ -629,7 +677,9 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
 
         const outputType =
             file.type === "image/png" ? "image/png" : "image/jpeg";
-
+        if (!canvas.width || !canvas.height) {
+            throw new Error("Cannot export an empty image");
+        }
         const blob = await new Promise<Blob>((resolve, reject) => {
             canvas.toBlob(
                 (result) =>
@@ -650,6 +700,8 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
         });
     };
     const applyChanges = async () => {
+        if (working) return;
+
         setWorking(true);
         setProgress(0);
 
@@ -660,7 +712,20 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
                 const file = files[fileIndex];
 
                 if (fileIndex === index && isImage) {
-                    output.push(await exportEditedImage(file));
+                    // Export image with text, stickers and brush drawings.
+                    const editedFile = await exportEditedImage(file);
+
+                    if (!editedFile.size) {
+                        throw new Error("Edited image is empty");
+                    }
+
+                    output.push(editedFile);
+
+                    console.log("Edited image exported:", {
+                        name: editedFile.name,
+                        type: editedFile.type,
+                        size: editedFile.size,
+                    });
                 } else if (fileIndex === index && isVideo) {
                     output.push(await compressVideo(file));
                 } else if (file.type.startsWith("image/")) {
@@ -674,10 +739,20 @@ const MediaEditor: React.FC<Props> = ({ files, onApply, onCancel }) => {
                 );
             }
 
-            onApply(output);
+            console.log("Processed media files:", output);
+
+            // Wait for the parent component to finish processing.
+            await onApply(output);
+
         } catch (error) {
-            console.error("Media processing failed:", error);
-            message.error("Could not process this media. Please try again.");
+            console.error("Media processing or apply failed:", error);
+
+            const errorMessage =
+                error instanceof Error
+                    ? error.message
+                    : String(error);
+
+            message.error(`Could not process media: ${errorMessage}`);
         } finally {
             setWorking(false);
         }

@@ -10,47 +10,11 @@ import {
     VideoCameraAddOutlined,
     VideoCameraOutlined,
 } from "@ant-design/icons";
-import type { CallType } from "../../services/Calling/callService";
 import "./callingStyle.css"
+import type { AudioOutputElement, CallingModalProps } from "../../types/calling.types";
+import { useVoiceLevels, VoiceVisualizer } from "./callVisualizer/callVisualizer";
 
-interface ActiveCall {
-    callId: string;
-    receiverId: string;
-    callType: CallType;
-    status: "RINGING" | "ACCEPTED";
-    callerName?: string;
-}
 
-interface IncomingCall {
-    callId: string;
-    callerId: string;
-    callType: CallType;
-}
-
-interface CallingModalProps {
-    activeCall: ActiveCall | null;
-    incomingCall: IncomingCall | null;
-
-    localStream: MediaStream | null;
-    remoteStream: MediaStream | null;
-
-    mediaError: string | null;
-    isMuted: boolean;
-    isCameraOff: boolean;
-
-    callDuration: number;
-    formatCallDuration: (seconds: number) => string;
-
-    onToggleMute: () => void;
-    onToggleCamera: () => void;
-    onEndCall: () => void;
-    onAcceptCall: () => void;
-    onRejectCall: () => void;
-}
-
-type AudioOutputElement = HTMLMediaElement & {
-    setSinkId?: (deviceId: string) => Promise<void>;
-};
 
 export default function CallingModal({
     activeCall,
@@ -74,8 +38,13 @@ export default function CallingModal({
 
     const [speakerDevices, setSpeakerDevices] = useState<MediaDeviceInfo[]>([]);
     const [speakerDeviceId, setSpeakerDeviceId] = useState("");
-
     const isOpen = Boolean(activeCall || incomingCall);
+    const { levels, isSpeaking } = useVoiceLevels({
+        localStream,
+        remoteStream,
+        isMuted,
+        isActive: Boolean(activeCall),
+    });
 
     // Attach local and remote media streams.
     useEffect(() => {
@@ -284,7 +253,7 @@ export default function CallingModal({
                             <h2>
                                 {activeCall.callerName || activeCall.receiverId}
                             </h2>
-
+                            <VoiceVisualizer levels={levels} isSpeaking={isSpeaking} />
                             <p>
                                 {activeCall.status === "RINGING"
                                     ? "Calling..."

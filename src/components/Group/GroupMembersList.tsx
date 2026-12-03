@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   Avatar,
@@ -21,7 +21,7 @@ import {
   CrownOutlined,
   DeleteOutlined,
 } from "@ant-design/icons";
-
+import { ProfileImage } from "../../services/ProfileImageService";
 import { groupService } from "../../services/groupServices";
 import "./GroupInfoModal.css";
 import type { GroupMember } from "../../types/groupInfoModal.types";
@@ -59,6 +59,55 @@ export default function GroupMembersList({
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [profileImages, setProfileImages] = useState<Record<string, string>>({});
+
+  const profileUserIds = useMemo(() => {
+    return [
+      ...new Set([
+        ...members.map((member) => String(member.userId)),
+        ...contacts.map((contact) => String(contact.id)),
+      ]),
+    ].filter(Boolean);
+  }, [members, contacts]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const unsubscribe = ProfileImage.subscribe((userId, url) => {
+      if (cancelled) return;
+
+      setProfileImages((previous) => ({
+        ...previous,
+        [String(userId)]: url,
+      }));
+    });
+
+    const loadImages = async () => {
+      await Promise.all(
+        profileUserIds.map(async (userId) => {
+          try {
+            const imageUrl = await ProfileImage.getProfileImage(userId);
+
+            if (!cancelled) {
+              setProfileImages((previous) => ({
+                ...previous,
+                [userId]: imageUrl,
+              }));
+            }
+          } catch (error) {
+            console.warn(`Unable to load profile image for ${userId}`, error);
+          }
+        })
+      );
+    };
+
+    void loadImages();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [profileUserIds]);
 
   const contactMap = useMemo(
     () =>
@@ -146,7 +195,7 @@ export default function GroupMembersList({
         try {
           setActionLoading(true);
 
-          await groupService.promoteGroupMember(groupId,member.userId);
+          await groupService.promoteGroupMember(groupId, member.userId);
 
           antdMessage.success(
             `${details.name} is now a group admin`
@@ -235,22 +284,22 @@ export default function GroupMembersList({
 
           const menuItems = isAdmin && !isSelf
             ? [
-                ...(!admin
-                  ? [
-                      {
-                        key: "promote",
-                        label: "Make group admin",
-                        icon: <CrownOutlined />,
-                      },
-                    ]
-                  : []),
-                {
-                  key: "remove",
-                  label: "Remove from group",
-                  icon: <DeleteOutlined />,
-                  danger: true,
-                },
-              ]
+              ...(!admin
+                ? [
+                  {
+                    key: "promote",
+                    label: "Make group admin",
+                    icon: <CrownOutlined />,
+                  },
+                ]
+                : []),
+              {
+                key: "remove",
+                label: "Remove from group",
+                icon: <DeleteOutlined />,
+                danger: true,
+              },
+            ]
             : [];
 
           return (
@@ -274,7 +323,10 @@ export default function GroupMembersList({
                 <List.Item className="group-member-item">
                   <List.Item.Meta
                     avatar={
-                      <Avatar icon={<UserOutlined />} />
+                      <Avatar
+                        src={profileImages[details.id] || undefined}
+                        icon={<UserOutlined />}
+                      />
                     }
                     title={
                       <div className="group-member-title">
@@ -369,13 +421,17 @@ export default function GroupMembersList({
                     event.target.checked
                       ? [...current, String(contact.id)]
                       : current.filter(
-                          (id) => id !== String(contact.id)
-                        )
+                        (id) => id !== String(contact.id)
+                      )
                   );
                 }}
               >
                 <div className="add-group-contact">
-                  <Avatar icon={<UserOutlined />} size={30} />
+                  <Avatar
+                    size={30}
+                    src={profileImages[String(contact.id)] || undefined}
+                    icon={<UserOutlined />}
+                  />
                   <span>{contact.name}</span>
                 </div>
               </Checkbox>

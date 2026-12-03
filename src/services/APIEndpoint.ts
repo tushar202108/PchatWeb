@@ -34,6 +34,8 @@ const API = {
   `/groups/${groupId}/details`,
   Get_Profile_image: (userId: string) =>
   `/profile/${userId}/${userId}_profileImage.png`,
+  Get_Group_Profile_image: (fileName: string) =>
+  `/groups/images/${fileName}`,
 };
 
 export default API;

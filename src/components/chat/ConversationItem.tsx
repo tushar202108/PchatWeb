@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   Avatar,
@@ -31,53 +32,47 @@ export default function ConversationItem({
   onDelete,
   onArchive,
 }: Props) {
-
-  const [profileImage, setProfileImage] = useState("");
+  const [profileImage, setProfileImage] = useState<string | null>(null);
 
   const isGroup = Boolean(
     item.isGroup || item.groupId || item.id.startsWith("group-")
   );
 
-  // item.id = peer ID (44), item.userId = logged-in user's ID (42)
-  const peerUserId = !isGroup ? item.id : undefined;
-
   useEffect(() => {
     let cancelled = false;
 
-    setProfileImage("");
+    setProfileImage(null);
 
-    if (!peerUserId) return;
-
-    const loadProfileImage = async () => {
+    const loadImage = async () => {
       try {
-        const imageUrl = await ProfileImage.getProfileImage(peerUserId);
+        const imageUrl = isGroup
+          ? item.groupImage
+            ? await ProfileImage.getGroupProfileImage(item.groupImage)
+            : null
+          : await ProfileImage.getProfileImage(item.id);
 
         if (!cancelled) {
-          setProfileImage(imageUrl);
+          setProfileImage(imageUrl || null);
         }
       } catch (error) {
-        if (!cancelled) {
-          setProfileImage("");
-        }
+        console.error(
+          "Profile image loading failed:",
+          isGroup ? item.groupImage : item.id,
+          error
+        );
 
-        console.error("Peer profile image loading failed:", peerUserId, error);
+        if (!cancelled) {
+          setProfileImage(null);
+        }
       }
     };
 
-    void loadProfileImage();
+    void loadImage();
 
     return () => {
       cancelled = true;
     };
-  }, [peerUserId]);
-  
-
-    console.log("SIDEBAR PROFILE DEBUG:", {
-  itemId: item.id,
-  conversationId: (item as any).conversationId,
-  userId: item.userId,
-  peerUserId,
-});
+  }, [item.id, item.groupImage, isGroup]);
 
   return (
     <Dropdown
@@ -94,12 +89,17 @@ export default function ConversationItem({
         items: [
           {
             key: "delete",
-            label: isGroup ? "delete group" : "Delete conversation",
+            label: isGroup ? "Delete group" : "Delete conversation",
             danger: true,
+          },
+             {
+            key: "archive",
+            label: item.archived ? "Unarchive" : "Archive",
           },
         ],
         onClick: ({ key }) => {
           if (key === "delete") onDelete(item);
+          if (key === "archive") onArchive(item.id);
         },
       }}
     >
@@ -139,9 +139,9 @@ export default function ConversationItem({
             className="conversation-last-message"
             avatar={
               <Avatar
-                src={!isGroup ? profileImage || undefined : undefined}
+                src={profileImage || undefined}
                 icon={
-                  profileImage && !isGroup
+                  profileImage
                     ? undefined
                     : isGroup
                       ? <TeamOutlined />

@@ -29,7 +29,7 @@ export interface SignInPayload {
 
 export interface ProfilePayload {
     name: string;
-    profileImage?: string;
+    profileImage?: string | null;
     userId: string;
 }
 export interface SignOut {

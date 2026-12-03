@@ -36,7 +36,6 @@ export default function ConversationDetailsDrawer({
   selected,
   onlineUsers,
   open,
-  // messages,
   userId,
   onClose,
   onWallpaperChange,
@@ -47,47 +46,97 @@ export default function ConversationDetailsDrawer({
   const isGroup = Boolean(
     selected?.isGroup ||
     selected?.groupId ||
-    selected?.id.startsWith("group-")
+    String(selected?.id ?? "").startsWith("group-")
   );
 
   const peerUserId = selected && !isGroup
-    ? selected.id
+    ? String(selected.id)
     : undefined;
-  console.log("peerUserId", peerUserId)
+
+  const groupImageFile = isGroup
+    ? selected?.groupImage
+    : undefined;
+
   useEffect(() => {
     let cancelled = false;
 
     setProfileImage("");
     setPreviewOpen(false);
 
-    if (!peerUserId) return;
-
-    const loadProfileImage = async () => {
+    const loadImage = async () => {
       try {
-        const imageUrl = await ProfileImage.getProfileImage(peerUserId);
+        let imageUrl: string;
+
+        if (isGroup) {
+          if (!groupImageFile) {
+            console.warn("Group image filename is missing:", selected?.name);
+            return;
+          }
+
+          console.log("Loading group image:", groupImageFile);
+
+          imageUrl = await ProfileImage.getGroupProfileImage(
+            groupImageFile
+          );
+          console.log("GROUP IMAGE FILE:", groupImageFile);
+          console.log("GROUP IMAGE URL:", imageUrl);
+          console.log("DRAWER GROUP IMAGE:", {
+            groupName: selected?.name,
+            groupImageFile: groupImageFile,
+            imageUrl,
+          });
+
+          const testImage = new Image();
+
+          testImage.onload = () => {
+            console.log("DRAWER IMAGE RENDERED:", testImage.naturalWidth, testImage.naturalHeight);
+          };
+
+          testImage.onerror = () => {
+            console.error("DRAWER IMAGE FAILED TO RENDER:", imageUrl);
+          };
+
+          testImage.src = imageUrl;
+
+          if (!cancelled) {
+            setProfileImage(imageUrl);
+          }
+        } else {
+          if (!peerUserId) return;
+
+          console.log("Loading personal profile image:", peerUserId);
+
+          imageUrl = await ProfileImage.getProfileImage(peerUserId);
+        }
 
         if (!cancelled) {
           setProfileImage(imageUrl);
         }
       } catch (error) {
+        console.error(
+          "Conversation details image loading failed:",
+          isGroup ? groupImageFile : peerUserId,
+          error
+        );
+
         if (!cancelled) {
           setProfileImage("");
         }
-
-        console.error(
-          "Conversation details profile image loading failed:",
-          peerUserId,
-          error
-        );
       }
     };
 
-    void loadProfileImage();
+    void loadImage();
 
     return () => {
       cancelled = true;
     };
-  }, [peerUserId]);
+  }, [
+    selected?.id,
+    selected?.name,
+    isGroup,
+    peerUserId,
+    groupImageFile,
+  ]);
 
   if (!selected) return null;
 
@@ -98,8 +147,10 @@ export default function ConversationDetailsDrawer({
   const isOnline = onlineUsers.some(
     (user) => String(user).trim().toLowerCase() === username
   );
+  
 
   return (
+    
     <>
       <Drawer
         placement="right"
@@ -111,7 +162,7 @@ export default function ConversationDetailsDrawer({
         className="conversation-details-drawer"
         title={
           <div className="conversation-details-title">
-            <span>Contact details</span>
+            <span>{isGroup ? "Group information" : "Contact details"}</span>
 
             <Button
               type="text"
@@ -128,25 +179,26 @@ export default function ConversationDetailsDrawer({
             <button
               type="button"
               onClick={() => {
-                if (profileImage && !isGroup) {
+                if (profileImage) {
                   setPreviewOpen(true);
                 }
               }}
-              disabled={!profileImage || isGroup}
+              disabled={!profileImage}
               aria-label="View profile picture"
               style={{
                 border: "none",
                 padding: 0,
                 background: "transparent",
-                cursor: profileImage && !isGroup ? "pointer" : "default",
+                cursor: profileImage ? "pointer" : "default",
                 borderRadius: "50%",
               }}
             >
+              
               <Avatar
-                size={80}
-                src={!isGroup ? profileImage || undefined : undefined}
+                size={100}
+                src={profileImage || undefined}
                 icon={
-                  profileImage && !isGroup
+                  profileImage
                     ? undefined
                     : isGroup
                       ? <TeamOutlined />
@@ -157,18 +209,24 @@ export default function ConversationDetailsDrawer({
 
             <h3>{selected.name}</h3>
 
-            <span
-              className={
-                isOnline
-                  ? "conversation-online"
-                  : "conversation-offline"
-              }
-            >
-              <span className="conversation-status-dot" />
-              {isOnline ? "Online" : "Offline"}
-            </span>
+            {!isGroup && (
+              <>
+                <span
+                  className={
+                    isOnline
+                      ? "conversation-online"
+                      : "conversation-offline"
+                  }
+                >
+                  <span className="conversation-status-dot" />
+                  {isOnline ? "Online" : "Offline"}
+                </span>
 
-            {selected.username && <p>{selected.username}</p>}
+                {selected.username && <p>{selected.username}</p>}
+              </>
+            )}
+
+            {isGroup && <span>Group</span>}
           </div>
 
           <ConversationWallpaperPicker

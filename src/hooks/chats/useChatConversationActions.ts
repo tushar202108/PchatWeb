@@ -336,7 +336,7 @@ export function useChatConversationActions({
       Modal.confirm({
         title: "Delete conversation?",
         content:
-          "Are you sure you want to delete this conversation and its local messages?",
+          "Are you sure you want to delete this conversation?",
         okText: "Delete",
         okType: "danger",
         cancelText: "Cancel",

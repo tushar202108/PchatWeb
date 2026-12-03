@@ -91,9 +91,8 @@ export default function CreateGroupModal({
       const response = await groupService.createGroup(formData);
 
       console.log("Group created:", response);
-
       await loadMyGroups();
-
+      onCreate(trimmedName, groupMembers);
       antdMessage.success("Group created successfully");
 
       onCreate(trimmedName, groupMembers);
@@ -178,6 +177,7 @@ export default function CreateGroupModal({
       antdMessage.error("Failed to process edited image");
     }
   };
+
 
   const handleClose = () => {
     if (loading) return;

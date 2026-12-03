@@ -547,3 +547,56 @@
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
 }
+/* Live voice activity visualizer below name */
+.voice-visualizer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 4px 12px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  opacity: 0.55;
+  transition:
+    opacity 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.voice-visualizer.is-speaking {
+  opacity: 1;
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.voice-visualizer-bar {
+  width: 3.5px;
+  height: 5px;
+  min-height: 4px;
+  max-height: 18px;
+  border-radius: 999px;
+  background: var(--text-secondary);
+  transition: height 0.07s ease-out, background-color 0.2s ease;
+}
+
+.voice-visualizer.is-speaking .voice-visualizer-bar {
+  background: var(--primary);
+}
+
+.voice-visualizer-label {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.voice-visualizer.is-speaking .voice-visualizer-label {
+  color: var(--primary);
+}

@@ -42,6 +42,7 @@ export interface Conversation {
   groupImage?: string;
   isGroup?: boolean;
   pinnedMessages?: PinnedMessage[];
+  groupImageUrl?: string;
 }
 export type SidebarTab = "all" | "unread" | "archived";
 export const SIDEBAR_TABS: { key: SidebarTab; label: string }[] = [

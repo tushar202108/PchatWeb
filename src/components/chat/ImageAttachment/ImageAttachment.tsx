@@ -168,7 +168,7 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({
               percent={uploadProgress}
               size={48}
               strokeColor="#10b981"
-              trailColor="rgba(255,255,255,0.3)"
+              railColor="rgba(255,255,255,0.3)"
               format={(percent) => (
                 <span className="attachment-progress-text">
                   {percent}%

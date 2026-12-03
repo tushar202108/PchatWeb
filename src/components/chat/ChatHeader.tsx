@@ -32,10 +32,6 @@ export default function ChatHeader({
 }: Props) {
   const [profileImage, setProfileImage] = useState("");
 
-  const isOnline = onlineUsers.includes(
-    String(selected.username ?? "").trim().toLowerCase()
-  );
-
   const isGroup = Boolean(
     selected.isGroup ||
     selected.groupId ||
@@ -44,36 +40,46 @@ export default function ChatHeader({
 
   const peerUserId = !isGroup ? selected.id : undefined;
 
+  const isOnline = !isGroup && onlineUsers.some(
+    (username) =>
+      username.trim().toLowerCase() ===
+      String(selected.username ?? "").trim().toLowerCase()
+  );
+
+  // Load personal or group image.
   useEffect(() => {
     let cancelled = false;
 
     setProfileImage("");
 
-    if (!peerUserId) return;
-
-    const loadProfileImage = async () => {
+    const loadImage = async () => {
       try {
-        const imageUrl = await ProfileImage.getProfileImage(peerUserId);
+        const imageUrl = isGroup
+          ? selected.groupImage
+            ? await ProfileImage.getGroupProfileImage(selected.groupImage)
+            : ""
+          : await ProfileImage.getProfileImage(selected.id);
 
         if (!cancelled) {
-          setProfileImage(imageUrl);
+          setProfileImage(imageUrl || "");
         }
       } catch (error) {
         if (!cancelled) {
           setProfileImage("");
         }
 
-        console.error("Chat header profile image loading failed:", error);
+        console.error("Chat header image loading failed:", error);
       }
     };
 
-    void loadProfileImage();
+    void loadImage();
 
     return () => {
       cancelled = true;
     };
-  }, [peerUserId]);
+  }, [selected.id, selected.groupImage, isGroup]);
 
+  // Listen for personal profile image updates.
   useEffect(() => {
     if (isGroup || !peerUserId) return;
 
@@ -87,6 +93,21 @@ export default function ChatHeader({
 
     return unsubscribe;
   }, [peerUserId, isGroup]);
+
+  // Listen for group image updates.
+  useEffect(() => {
+    if (!isGroup || !selected.groupImage) return;
+
+    const unsubscribe = ProfileImage.subscribeGroup(
+      (updatedFileName, imageUrl) => {
+        if (updatedFileName === selected.groupImage) {
+          setProfileImage(imageUrl);
+        }
+      }
+    );
+
+    return unsubscribe;
+  }, [isGroup, selected.groupImage]);
 
   return (
     <div className="chat-header">
@@ -104,9 +125,9 @@ export default function ChatHeader({
         aria-label="Open chat details"
       >
         <Avatar
-          src={!isGroup ? profileImage || undefined : undefined}
+          src={profileImage || undefined}
           icon={
-            profileImage && !isGroup
+            profileImage
               ? undefined
               : isGroup
                 ? <TeamOutlined />
@@ -120,14 +141,16 @@ export default function ChatHeader({
               {selected.name}
             </span>
 
-            <span className={isOnline ? "online-status" : "offline-status"}>
-              <span
-                className={`status-dot ${
-                  isOnline ? "online-dot" : "offline-dot"
-                }`}
-              />
-              {isOnline ? "Online" : "Offline"}
-            </span>
+            {!isGroup && (
+              <span className={isOnline ? "online-status" : "offline-status"}>
+                <span
+                  className={`status-dot ${
+                    isOnline ? "online-dot" : "offline-dot"
+                  }`}
+                />
+                {isOnline ? "Online" : "Offline"}
+              </span>
+            )}
           </div>
         </div>
       </button>

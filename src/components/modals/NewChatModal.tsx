@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Input, Modal, Typography } from "antd";
+import { Avatar, Input, Modal, Typography } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import { chatService } from "../../services/chatService";
 import { useAuth } from "../../context/authContext";
-import { AVATAR_TONES , type NewChatModalProps , type NewChatContact} from "../../types/NewChatModal.types";
+import { ProfileImage } from "../../services/ProfileImageService";
+import {
+  AVATAR_TONES,
+  type NewChatModalProps,
+  type NewChatContact,
+} from "../../types/NewChatModal.types";
+import "../../index.css"
 const { Text } = Typography;
 
 
@@ -30,7 +36,7 @@ export default function NewChatModal({
   const [query, setQuery] = useState("");
   const [contacts, setContacts] = useState<NewChatContact[]>([]);
   const { user } = useAuth();
-
+  const [profileImages, setProfileImages] = useState<Record<string, string>>({});
   const fetchContacts = async (userId: any) => {
     try {
       const response = await chatService.getContacts(userId);
@@ -48,7 +54,47 @@ export default function NewChatModal({
   useEffect(() => {
     fetchContacts(0);
   }, [user?.id]);
+  useEffect(() => {
+    let cancelled = false;
 
+    const unsubscribe = ProfileImage.subscribe((userId, url) => {
+      if (cancelled) return;
+
+      setProfileImages((previous) => ({
+        ...previous,
+        [String(userId)]: url,
+      }));
+    });
+
+    const loadImages = async () => {
+      await Promise.all(
+        contacts.map(async (contact) => {
+          try {
+            const imageUrl = await ProfileImage.getProfileImage(contact.id);
+
+            if (!cancelled) {
+              setProfileImages((previous) => ({
+                ...previous,
+                [contact.id]: imageUrl,
+              }));
+            }
+          } catch (error) {
+            console.warn(
+              `Unable to load contact profile image: ${contact.id}`,
+              error
+            );
+          }
+        })
+      );
+    };
+
+    void loadImages();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [contacts]);
   const searchedContacts = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -116,12 +162,20 @@ export default function NewChatModal({
                 }
               }}
             >
-              <span
-                className="new-chat-avatar"
-                style={{ background: toneFor(contact.id) }}
-              >
-                {initialsOf(contact.name)}
-                {contact.online && <span className="new-chat-online" />}
+              <span className="new-chat-avatar-wrapper">
+                <Avatar
+                  className="new-chat-avatar"
+                  src={profileImages[contact.id] || undefined}
+                  style={{
+                    background: toneFor(contact.id),
+                  }}
+                >
+                  {initialsOf(contact.name)}
+                </Avatar>
+
+                {contact.online && (
+                  <span className="new-chat-online" />
+                )}
               </span>
 
               <span className="new-chat-info">

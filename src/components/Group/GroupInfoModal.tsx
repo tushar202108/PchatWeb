@@ -26,7 +26,7 @@ import {
     LogoutOutlined,
     PictureOutlined,
 } from "@ant-design/icons";
-
+import { ProfileImage } from "../../services/ProfileImageService";
 import type { Conversation } from "../../types/chats.type";
 import { groupService } from "../../services/groupServices";
 import GroupMembersList from "./GroupMembersList";
@@ -48,7 +48,7 @@ export default function GroupInfoModal({
     onClearChat,
     onLeaveGroup,
     onChangeGroupImage,
-    onDeleteGroup, onGroupWallpaperChange,onGroupDetailsUpdated
+    onDeleteGroup, onGroupWallpaperChange, onGroupDetailsUpdated
 }: Props) {
     const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,7 +66,7 @@ export default function GroupInfoModal({
     const [updatingDetails, setUpdatingDetails] = useState(false);
     const [selectedGroupImage, setSelectedGroupImage] = useState<File | null>(null);
     const [previewGroupImage, setPreviewGroupImage] = useState("");
-
+    const [groupImageUrl, setGroupImageUrl] = useState("");
     const [editForm] = Form.useForm();
     const groupId =
         (group as (Conversation & { groupId?: string }) | null)?.groupId ??
@@ -124,6 +124,38 @@ export default function GroupInfoModal({
         group?.groupDescription,
         group?.groupImage,
     ]);
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadGroupImage = async () => {
+            const fileName = groupDetails.image?.trim();
+
+            if (!fileName) {
+                setGroupImageUrl("");
+                return;
+            }
+
+            try {
+                const imageUrl = await ProfileImage.getGroupProfileImage(fileName);
+
+                if (!cancelled) {
+                    setGroupImageUrl(imageUrl);
+                }
+            } catch (error) {
+                console.error("Failed to load group profile image:", error);
+
+                if (!cancelled) {
+                    setGroupImageUrl("");
+                }
+            }
+        };
+
+        void loadGroupImage();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [groupDetails.image]);
 
     useEffect(() => {
         if (!open || !group) return;
@@ -292,108 +324,116 @@ export default function GroupInfoModal({
             },
         });
     };
-  const handleUpdateGroupDetails = async (values: {
-    groupName: string;
-    groupDescription: string;
-}) => {
-    if (!groupId || !group?.id) return;
+    const handleUpdateGroupDetails = async (values: {
+        groupName: string;
+        groupDescription: string;
+    }) => {
+        if (!groupId || !group?.id) return;
 
-    const formData = new FormData();
+        const formData = new FormData();
 
-    const updatedName = values.groupName.trim();
-    const updatedDescription = values.groupDescription.trim();
+        const updatedName = values.groupName.trim();
+        const updatedDescription = values.groupDescription.trim();
 
-    const updatedDetails: {
-        name?: string;
-        groupDescription?: string;
-        groupImage?: string;
-    } = {};
+        const updatedDetails: {
+            name?: string;
+            groupDescription?: string;
+            groupImage?: string;
+        } = {};
 
-    // Only append changed fields
-    if (updatedName !== groupDetails.name) {
-        formData.append("groupName", updatedName);
-        updatedDetails.name = updatedName;
-    }
-
-    if (updatedDescription !== groupDetails.description) {
-        formData.append("groupDescription", updatedDescription);
-        updatedDetails.groupDescription = updatedDescription;
-    }
-
-    if (selectedGroupImage instanceof File) {
-        formData.append(
-            "groupImage",
-            selectedGroupImage,
-            selectedGroupImage.name
-        );
-    }
-
-    if ([...formData.keys()].length === 0) {
-        antdMessage.info("No changes to update");
-        return;
-    }
-
-    try {
-        setUpdatingDetails(true);
-
-        const response = await groupService.updateGroupDetails(
-            groupId,
-            formData
-        );
-
-        console.log("Update response:", response);
-
-        const updatedImage =
-            response?.groupImage ??
-            response?.data?.groupImage ??
-            "";
-
-        if (updatedImage) {
-            updatedDetails.groupImage = updatedImage;
+        // Only append changed fields
+        if (updatedName !== groupDetails.name) {
+            formData.append("groupName", updatedName);
+            updatedDetails.name = updatedName;
         }
 
-        // Update GroupInfoModal immediately
-        setGroupDetails((current) => ({
-            ...current,
-            name: updatedName,
-            description: updatedDescription,
-            image: updatedImage || (
-                selectedGroupImage
-                    ? previewGroupImage
-                    : current.image
-            ),
-        }));
+        if (updatedDescription !== groupDetails.description) {
+            formData.append("groupDescription", updatedDescription);
+            updatedDetails.groupDescription = updatedDescription;
+        }
 
-        // Notify ChatPage to update Sidebar and Header.
-        // Use local conversation ID, not backend groupId.
-        onGroupDetailsUpdated?.(group.id, updatedDetails);
+        if (selectedGroupImage instanceof File) {
+            formData.append(
+                "groupImage",
+                selectedGroupImage,
+                selectedGroupImage.name
+            );
+        }
 
-        setEditDetailsOpen(false);
-        setSelectedGroupImage(null);
+        if ([...formData.keys()].length === 0) {
+            antdMessage.info("No changes to update");
+            return;
+        }
 
-        antdMessage.success("Group profile updated successfully");
+        try {
+            setUpdatingDetails(true);
 
-        // Do not call loadMembers() here.
-        // It can overwrite the newly updated details with stale API data.
+            const response = await groupService.updateGroupDetails(
+                groupId,
+                formData
+            );
 
-    } catch (error) {
-        console.error("Failed to update group profile:", error);
-        antdMessage.error("Unable to update group profile");
-    } finally {
-        setUpdatingDetails(false);
-    }
-};
+            console.log("Update response:", response);
+
+            const updatedImage =
+                response?.groupImage ??
+                response?.data?.groupImage ??
+                "";
+
+            if (updatedImage) {
+    await ProfileImage.refreshGroupProfileImage(updatedImage);
+}
+
+            // Update GroupInfoModal immediately
+            setGroupDetails((current) => ({
+                ...current,
+                name: updatedName,
+                description: updatedDescription,
+                image: updatedImage || (
+                    selectedGroupImage
+                        ? previewGroupImage
+                        : current.image
+                ),
+            }));
+
+            // Notify ChatPage to update Sidebar and Header.
+            // Use local conversation ID, not backend groupId.
+            onGroupDetailsUpdated?.(group.id, updatedDetails);
+
+            setEditDetailsOpen(false);
+            setSelectedGroupImage(null);
+
+            antdMessage.success("Group profile updated successfully");
+
+            // Do not call loadMembers() here.
+            // It can overwrite the newly updated details with stale API data.
+
+        } catch (error) {
+            console.error("Failed to update group profile:", error);
+            antdMessage.error("Unable to update group profile");
+        } finally {
+            setUpdatingDetails(false);
+        }
+    };
     const handleEditGroupDetails = () => {
+        setSelectedGroupImage(null);
+        setPreviewGroupImage(groupDetails.image);
+        setEditDetailsOpen(true);
+    };
+    useEffect(() => {
+        if (!editDetailsOpen) return;
+
         editForm.setFieldsValue({
             groupName: groupDetails.name,
             groupDescription: groupDetails.description,
         });
+    }, [
+        editDetailsOpen,
+        editForm,
+        groupDetails.name,
+        groupDetails.description,
+    ]);
 
-        setSelectedGroupImage(null);
-        setPreviewGroupImage(groupDetails.image);
-
-        setEditDetailsOpen(true);
-    };
     const handleEditImageSelect = (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
@@ -458,7 +498,7 @@ export default function GroupInfoModal({
                         <Spin spinning={uploadingImage}>
                             <Avatar
                                 size={105}
-                                src={groupDetails.image || undefined}
+                                src={groupImageUrl || undefined}
                                 icon={<UserOutlined />}
                                 className="group-info-avatar"
                             />
@@ -476,7 +516,7 @@ export default function GroupInfoModal({
                                     onClick={handleEditGroupDetails}
                                     title="Edit group details"
                                     style={{
-                                        color:"var(--text-primary)"
+                                        color: "var(--text-primary)"
                                     }}
                                 />
                             )}

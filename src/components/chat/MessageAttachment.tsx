@@ -71,128 +71,149 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
     }
   }, [attachment.viewOnceStatus]);
 
-  // Normal attachments only.
-  useEffect(() => {
-    let active = true;
-    let objectUrl = "";
+// Normal attachments only.
+const attachmentSource =
+  file instanceof Blob ? file : attachment.file;
 
-    const load = async () => {
-      if (isViewOnce) {
-        setPreviewUrl("");
-        setLoading(false);
+useEffect(() => {
+  let active = true;
+  let objectUrl = "";
+
+  const load = async () => {
+    if (isViewOnce) {
+      setPreviewUrl("");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setPreviewUrl("");
+
+      const url = await loadAttachmentUrl(file);
+
+      const ownsUrl =
+        url.startsWith("blob:") &&
+        attachmentSource instanceof Blob;
+
+      if (ownsUrl) {
+        objectUrl = url;
+      }
+
+      // Component may have unmounted while the attachment was loading.
+      if (!active) {
+        if (objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          objectUrl = "";
+        }
         return;
       }
 
-      try {
-        setLoading(true);
-        setPreviewUrl("");
-
-        const url = await loadAttachmentUrl(file);
-
-        if (
-          url.startsWith("blob:") &&
-          (attachment.file instanceof Blob || file instanceof Blob)
-        ) {
-          objectUrl = url;
-        }
-
-        if (active) {
-          setPreviewUrl(url);
-        }
-      } catch (error) {
+      setPreviewUrl(url);
+    } catch (error) {
+      if (active) {
         console.error(
           `Failed to load attachment "${fileName}":`,
           error
         );
-      } finally {
-        if (active) setLoading(false);
       }
-    };
+    } finally {
+      if (active) {
+        setLoading(false);
+      }
+    }
+  };
 
-    void load();
+  void load();
 
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [file, isViewOnce]);
+  return () => {
+    active = false;
+
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = "";
+    }
+  };
+}, [
+  attachmentSource,
+  attachment.previewUrl,
+  attachment.storageKey,
+  attachment.dataUrl,
+  attachment.url,
+  attachment.type,
+  attachment.name,
+  isViewOnce,
+]);
 
   // Open View Once media.
-  const handleOpenViewOnce = async () => {
-    console.log("VIEW ONCE CLICKED", {
-      isViewOnce,
-      canOpenViewOnce,
+ const handleOpenViewOnce = async () => {
+  if (
+    !isViewOnce ||
+    !canOpenViewOnce ||
+    viewOnceOpened ||
+    viewOnceLoading
+  ) {
+    return;
+  }
+
+  const downloadUrl = (attachment as any).downloadUrl;
+
+  if (!downloadUrl) {
+    console.error("View Once download URL missing:", attachment);
+    return;
+  }
+
+  if (!messageId || !senderId) {
+    console.error("Cannot send OPENED: missing messageId or senderId", {
       messageId,
       senderId,
-      callbackAvailable: typeof onViewOnceOpened === "function",
     });
+    return;
+  }
 
-    if (
-      !isViewOnce ||
-      !canOpenViewOnce ||
-      viewOnceOpened ||
-      viewOnceLoading
-    ) {
-      console.warn("View Once opening blocked");
-      return;
-    }
+  if (typeof onViewOnceOpened !== "function") {
+    console.error("Cannot send OPENED: callback is not connected");
+    return;
+  }
 
-    const downloadUrl = (attachment as any).downloadUrl;
+  setViewOnceLoading(true);
 
-    if (!downloadUrl) {
-      console.error("View Once download URL missing:", attachment);
-      return;
-    }
+  try {
     const blob = await chatService.downloadAttachment(downloadUrl);
+
     try {
       await window.chatStorage.setViewOnceProtection(true);
     } catch (error) {
       console.warn("Screen-capture protection unavailable:", error);
     }
-    try {
-      setViewOnceLoading(true);
-      const objectUrl = URL.createObjectURL(blob);
 
-      setViewOnceUrl(objectUrl);
+    const objectUrl = URL.createObjectURL(blob);
 
-      if (!messageId || !senderId) {
-        console.error("Cannot send OPENED: missing messageId or senderId", {
-          messageId,
-          senderId,
-        });
-        return;
-      }
+    setViewOnceUrl(objectUrl);
+    onViewOnceOpened(messageId, senderId);
+  } catch (error) {
+    console.error("Unable to open View Once media:", error);
+  } finally {
+    setViewOnceLoading(false);
+  }
+};
 
-      if (typeof onViewOnceOpened !== "function") {
-        console.error("Cannot send OPENED: callback is not connected");
-        return;
-      }
-      onViewOnceOpened(messageId, senderId);
-    } catch (error) {
-      console.error("Unable to open View Once media:", error);
-    } finally {
-      setViewOnceLoading(false);
-    }
-  };
   // Closing consumes the local View Once state.
-  const closeViewOnce = async () => {
-    if (viewOnceUrl) {
-      URL.revokeObjectURL(viewOnceUrl);
-    }
+// Close View Once media and consume it.
+const closeViewOnce = async () => {
+  try {
+    await window.chatStorage.setViewOnceProtection(false);
+  } catch (error) {
+    console.warn("Unable to disable View Once protection:", error);
+  }
 
-    try {
-      await window.chatStorage.setViewOnceProtection(false);
-    } catch (error) {
-      console.warn("Unable to disable View Once protection:", error);
-    }
+  setViewOnceUrl("");
+  setViewOnceOpened(true);
 
-    setViewOnceUrl("");
-    setViewOnceOpened(true);
-
-    if (viewOnceKey !== "view-once-") {
-      localStorage.setItem(viewOnceKey, "opened");
-    }
-  };
+  if (viewOnceKey !== "view-once-") {
+    localStorage.setItem(viewOnceKey, "opened");
+  }
+};
 
   // View Once placeholder.
   if (isViewOnce && (image || video)) {
