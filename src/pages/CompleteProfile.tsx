@@ -10,7 +10,7 @@ const { Title, Text } = Typography;
 
 export default function CompleteProfile() {
   const { publish } = useWebSocket();
-  const { completeProfile, user, refreshProfileImage, profileImageUrl } = useAuth();
+  const { completeProfile, user, profileImageUrl } = useAuth();
   const navigate = useNavigate();
 
   const [photo, setPhoto] = useState<string | undefined>(profileImageUrl || user?.profileImage);
