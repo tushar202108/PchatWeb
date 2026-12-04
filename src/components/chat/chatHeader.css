@@ -47,3 +47,11 @@
   color: var(--primary) !important;
   background: var(--surface-hover) !important;
 }
+.white-board-button{
+    color: var(--primary) !important;
+  background: var(--surface-hover) !important;
+  border: none;
+}
+.white-board-button:hover{
+  border: 1px solid var(--primary) !important;
+}

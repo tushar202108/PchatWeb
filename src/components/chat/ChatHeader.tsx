@@ -1,14 +1,15 @@
 
 import { useEffect, useState } from "react";
-import { Avatar, Button } from "antd";
+import { Avatar, Button, Tooltip } from "antd";
 import {
   ArrowLeftOutlined,
   TeamOutlined,
   UserOutlined,
   PhoneOutlined,
   VideoCameraOutlined,
+  AppstoreOutlined,
 } from "@ant-design/icons";
-
+import { useNavigate } from "react-router-dom";
 import type { Conversation } from "../../types/chats.type";
 import { ProfileImage } from "../../services/ProfileImageService";
 import "./chatHeader.css";
@@ -39,7 +40,7 @@ export default function ChatHeader({
   );
 
   const peerUserId = !isGroup ? selected.id : undefined;
-
+  const navigate = useNavigate();
   const isOnline = !isGroup && onlineUsers.some(
     (username) =>
       username.trim().toLowerCase() ===
@@ -110,7 +111,7 @@ export default function ChatHeader({
   }, [isGroup, selected.groupImage]);
 
   return (
-    <div className="chat-header">
+    <div className="chat-header" >
       <Button
         type="text"
         icon={<ArrowLeftOutlined />}
@@ -144,9 +145,8 @@ export default function ChatHeader({
             {!isGroup && (
               <span className={isOnline ? "online-status" : "offline-status"}>
                 <span
-                  className={`status-dot ${
-                    isOnline ? "online-dot" : "offline-dot"
-                  }`}
+                  className={`status-dot ${isOnline ? "online-dot" : "offline-dot"
+                    }`}
                 />
                 {isOnline ? "Online" : "Offline"}
               </span>
@@ -175,6 +175,22 @@ export default function ChatHeader({
             onClick={onVideoCall}
           />
         </div>
+      )}
+      {isGroup && selected?.boardId && (
+        <Tooltip title="Open Group Whiteboard">
+          <Button
+            className="white-board-button"
+            icon={<AppstoreOutlined />}
+            onClick={() =>
+              navigate(`/whiteboard/${selected.boardId}`, {
+                state: {
+                  groupId: selected.groupId ?? selected.id,
+                  groupName: selected.name,
+                },
+              })
+            }
+          />
+        </Tooltip>
       )}
     </div>
   );

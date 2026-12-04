@@ -19,16 +19,15 @@ export interface SelectGroupMembersProps {
 
 export interface MyGroup {
   groupId: string;
+  boardId: string;
   groupName: string;
   groupDescription: string;
-  groupImage: string;
+  groupImage: string | null;
+  groupImageUrl?: string;
   createdAt: string;
+  createdBy: number;
+  createdByUsername?: string;
   active: boolean;
-  createdBy: {
-    id: number;
-    username: string;
-    email: string;
-  };
 }
 export interface GroupMember {
   id: string;

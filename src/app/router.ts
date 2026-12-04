@@ -16,6 +16,8 @@ import ChatPage from "../pages/ChatPage";
 import WindowControls from "../components/ApplicationLayout/windowControl";
 import PrivacyPage from "../pages/PrivacyPage";
 import themeSelector from "../pages/themeSelector"
+import WhiteboardPage from "../components/Whiteboard/WhiteboardPage";
+
 function LoadingScreen() {
     return React.createElement(
         "div",
@@ -146,21 +148,27 @@ export default function AppRouter() {
                                 path: "/privacy",
                                 element: React.createElement(PrivacyPage),
                             }),
-                                React.createElement(Route, {
+                            React.createElement(Route, {
                                 key: "themeSelector",
                                 path: "/themeSelector",
                                 element: React.createElement(themeSelector),
                             }),
                         ],
                     }),
-
+                      React.createElement(Route, {
+                        key: "whiteboard",
+                        path: "/whiteboard/:boardId",
+                        element: React.createElement(WhiteboardPage),
+                    }),
+                    
                     React.createElement(Route, {
                         path: "*",
                         element: React.createElement(Navigate, {
                             to: "/",
                             replace: true,
                         }),
-                    })
+                    }),
+                  
                 )
         )
     );

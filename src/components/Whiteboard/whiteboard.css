@@ -1,0 +1,630 @@
+/* =========================================
+   WHITEBOARD - THEME TOKENS & SCROLLBARS
+========================================= */
+
+.whiteboard-page {
+  --wb-primary: var(--primary, #0d9489);
+  --wb-primary-hover: var(--primary-hover, var(--primary, #0d9489));
+  --wb-button-bg: var(--surface-secondary, var(--surface));
+  --wb-button-text: var(--text-primary);
+  --wb-button-border: var(--border);
+  --wb-hover-bg: var(--surface-hover, var(--background));
+
+  /* Theme-based scrollbar tokens */
+  --wb-scroll-track: transparent;
+  --wb-scroll-thumb: color-mix(in srgb, var(--text-primary) 24%, transparent);
+  --wb-scroll-thumb-hover: color-mix(in srgb, var(--wb-primary) 55%, transparent);
+  --wb-scroll-thumb-active: var(--wb-primary);
+
+  /* Large default canvas dimensions */
+  --wb-canvas-width: 1400px;
+  --wb-canvas-height: 1050px;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Theme-based scrollbars across scrollable areas */
+.whiteboard-workspace,
+.whiteboard-canvas-viewport,
+.whiteboard-sidebar,
+.whiteboard-multipage-workspace,
+.whiteboard-toolbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--wb-scroll-thumb) var(--wb-scroll-track);
+}
+
+.whiteboard-workspace::-webkit-scrollbar,
+.whiteboard-canvas-viewport::-webkit-scrollbar,
+.whiteboard-sidebar::-webkit-scrollbar,
+.whiteboard-multipage-workspace::-webkit-scrollbar,
+.whiteboard-toolbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.whiteboard-workspace::-webkit-scrollbar-track,
+.whiteboard-canvas-viewport::-webkit-scrollbar-track,
+.whiteboard-sidebar::-webkit-scrollbar-track,
+.whiteboard-multipage-workspace::-webkit-scrollbar-track,
+.whiteboard-toolbar::-webkit-scrollbar-track {
+  background: var(--wb-scroll-track);
+  border-radius: 999px;
+}
+
+.whiteboard-workspace::-webkit-scrollbar-thumb,
+.whiteboard-canvas-viewport::-webkit-scrollbar-thumb,
+.whiteboard-sidebar::-webkit-scrollbar-thumb,
+.whiteboard-multipage-workspace::-webkit-scrollbar-thumb,
+.whiteboard-toolbar::-webkit-scrollbar-thumb {
+  background: var(--wb-scroll-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background 0.2s ease;
+}
+
+.whiteboard-workspace::-webkit-scrollbar-thumb:hover,
+.whiteboard-canvas-viewport::-webkit-scrollbar-thumb:hover,
+.whiteboard-sidebar::-webkit-scrollbar-thumb:hover,
+.whiteboard-multipage-workspace::-webkit-scrollbar-thumb:hover,
+.whiteboard-toolbar::-webkit-scrollbar-thumb:hover {
+  background: var(--wb-scroll-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.whiteboard-workspace::-webkit-scrollbar-thumb:active,
+.whiteboard-canvas-viewport::-webkit-scrollbar-thumb:active,
+.whiteboard-sidebar::-webkit-scrollbar-thumb:active,
+.whiteboard-multipage-workspace::-webkit-scrollbar-thumb:active,
+.whiteboard-toolbar::-webkit-scrollbar-thumb:active {
+  background: var(--wb-scroll-thumb-active);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.whiteboard-workspace::-webkit-scrollbar-corner,
+.whiteboard-canvas-viewport::-webkit-scrollbar-corner,
+.whiteboard-sidebar::-webkit-scrollbar-corner,
+.whiteboard-multipage-workspace::-webkit-scrollbar-corner,
+.whiteboard-toolbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* =========================================
+   WHITEBOARD - THEME BASED BUTTONS
+========================================= */
+
+.whiteboard-page .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  background: var(--wb-button-bg);
+  color: var(--wb-button-text);
+  border: 1px solid var(--wb-button-border);
+
+  box-shadow: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.whiteboard-page .ant-btn:not(:disabled):not(.ant-btn-primary):hover {
+  background: var(--wb-hover-bg);
+  color: var(--wb-primary);
+  border-color: var(--wb-primary);
+}
+
+.whiteboard-page .ant-btn:not(:disabled):active {
+  border-color: var(--wb-primary);
+}
+
+.whiteboard-page .ant-btn:focus-visible {
+  outline: 2px solid var(--wb-primary);
+  outline-offset: 2px;
+}
+
+.whiteboard-page .ant-btn-primary,
+.whiteboard-page .whiteboard-primary-button {
+  background: var(--wb-primary);
+  color: #ffffff;
+  border-color: var(--wb-primary);
+}
+
+.whiteboard-page .ant-btn-primary:not(:disabled):hover,
+.whiteboard-page .whiteboard-primary-button:not(:disabled):hover {
+  background: var(--wb-primary-hover);
+  color: #ffffff;
+  border-color: var(--wb-primary-hover);
+}
+
+.whiteboard-toolbar .whiteboard-tool-button {
+  background: var(--wb-button-bg);
+  color: var(--wb-button-text);
+  border: 1px solid var(--wb-button-border);
+}
+
+.whiteboard-toolbar .whiteboard-tool-button:hover,
+.whiteboard-toolbar .whiteboard-tool-button.active {
+  background: var(--wb-primary);
+  color: #ffffff;
+  border-color: var(--wb-primary);
+}
+
+.whiteboard-toolbar .whiteboard-tool-button.active {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-primary) 22%, transparent);
+}
+
+.whiteboard-bottom-controls .ant-btn,
+.whiteboard-bottom-controls .ant-btn.ant-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  gap: 0;
+
+  background: transparent;
+  color: var(--wb-button-text, var(--text-primary));
+  border: 1px solid transparent;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.whiteboard-bottom-controls .ant-btn > span,
+.whiteboard-bottom-controls .ant-btn > .ant-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+
+.whiteboard-bottom-controls .ant-btn:not(:disabled):hover {
+  background: var(--wb-hover-bg, var(--surface-hover, var(--background)));
+  color: var(--wb-primary, var(--primary, #0d9489));
+  border-color: var(--wb-button-border, var(--border));
+}
+
+.whiteboard-bottom-controls .ant-btn:not(:disabled):active {
+  background: var(--wb-hover-bg, var(--surface-hover, var(--background)));
+  color: var(--wb-primary, var(--primary, #0d9489));
+  border-color: var(--wb-primary, var(--primary, #0d9489));
+}
+
+.whiteboard-sidebar .ant-btn {
+  background: var(--wb-button-bg);
+  color: var(--wb-button-text);
+}
+
+.whiteboard-sidebar .ant-tag {
+  background: var(--wb-hover-bg);
+  color: var(--wb-button-text);
+  border-color: var(--wb-button-border);
+}
+
+.whiteboard-page .ant-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.whiteboard-page .ant-btn-dangerous {
+  color: var(--error, #ef4444);
+  border-color: var(--error, #ef4444);
+}
+
+.whiteboard-page .ant-btn-dangerous:hover {
+  background: var(--error-bg, rgba(239, 68, 68, 0.1));
+  color: var(--error, #ef4444);
+  border-color: var(--error, #ef4444);
+}
+
+.whiteboard-color.active {
+  outline-color: var(--wb-primary);
+}
+
+/* =========================================
+   HEADER, TOOLBAR, WORKSPACE & SIDEBAR
+========================================= */
+
+.whiteboard-header {
+  flex-shrink: 0;
+  min-height: 66px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+.whiteboard-header-left,
+.whiteboard-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.whiteboard-title-area {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.whiteboard-title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.whiteboard-save-status {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.whiteboard-main {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+.whiteboard-toolbar {
+  flex-shrink: 0;
+  width: 62px;
+  min-width: 62px;
+  height: 100%;
+  padding: 12px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+.whiteboard-tool-button {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+}
+
+.whiteboard-toolbar .ant-divider {
+  margin: 5px 0;
+  border-color: var(--border);
+}
+
+.whiteboard-color-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.whiteboard-color {
+  width: 20px;
+  height: 20px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  outline: 1px solid var(--border);
+}
+
+.whiteboard-color.active {
+  outline: 2px solid var(--wb-primary);
+  outline-offset: 2px;
+}
+
+.whiteboard-stroke-control {
+  height: 100px;
+  display: flex;
+  justify-content: center;
+}
+
+.whiteboard-stroke-control .ant-slider {
+  height: 85px;
+}
+
+.whiteboard-workspace {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 20px;
+  overflow: auto;
+  background-color: var(--background, #e8edf1);
+  background-image: radial-gradient(
+    var(--border-strong, #cbd5e1) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  box-sizing: border-box;
+}
+
+.whiteboard-canvas-viewport {
+  width: 100%;
+  overflow: auto;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+/* Large canvas container */
+.whiteboard-canvas-inner {
+  flex-shrink: 0;
+  width: var(--wb-canvas-width);
+  height: var(--wb-canvas-height);
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.12);
+}
+
+.whiteboard-canvas-inner canvas {
+  display: block;
+}
+
+.whiteboard-bottom-controls {
+  position: sticky;
+  bottom: 14px;
+  align-self: center;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  box-shadow: var(--glass-shadow, 0 3px 15px rgba(0, 0, 0, 0.1));
+  box-sizing: border-box;
+  z-index: 20;
+}
+
+.whiteboard-bottom-controls span {
+  min-width: 44px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  user-select: none;
+}
+
+.whiteboard-sidebar {
+  flex-shrink: 0;
+  width: 245px;
+  min-width: 245px;
+  height: 100%;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+.whiteboard-sidebar-section {
+  margin-bottom: 24px;
+}
+
+.whiteboard-sidebar-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.whiteboard-sidebar-heading .ant-tag {
+  margin-left: auto;
+}
+
+.whiteboard-layer-info,
+.whiteboard-sidebar-muted {
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.whiteboard-info-card {
+  background: var(--surface-secondary, var(--surface));
+  border-color: var(--border);
+}
+
+/* =====================================
+   MULTI-PAGE WHITEBOARD (LARGE CANVAS)
+===================================== */
+
+.whiteboard-multipage-workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  position: relative;
+
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.whiteboard-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+
+  width: max-content;
+  min-width: 100%;
+  padding: 20px 24px 96px;
+  box-sizing: border-box;
+}
+
+.whiteboard-page-wrapper {
+  flex: 0 0 auto;
+  width: var(--wb-canvas-width);
+  padding: 0;
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+  box-sizing: border-box;
+}
+
+.whiteboard-page-wrapper.active {
+  outline-color: var(--wb-primary);
+}
+
+.whiteboard-page-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-main);
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.whiteboard-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+}
+
+.whiteboard-page-wrapper .whiteboard-canvas-viewport {
+  width: var(--wb-canvas-width);
+  height: var(--wb-canvas-height);
+  overflow: visible;
+  display: block;
+}
+
+.whiteboard-page-wrapper .whiteboard-canvas-inner {
+  width: var(--wb-canvas-width);
+  height: var(--wb-canvas-height);
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.whiteboard-add-page-button {
+  min-width: 190px;
+  height: 42px;
+  margin-top: 4px;
+  border: 1px dashed var(--wb-primary) !important;
+  color: var(--wb-primary) !important;
+  background: var(--surface) !important;
+  border-radius: 10px;
+}
+
+.whiteboard-add-page-button:hover {
+  background: var(--wb-hover-bg) !important;
+  border-color: var(--wb-primary-hover) !important;
+  color: var(--wb-primary-hover) !important;
+}
+
+/* =====================================
+   RESPONSIVE BREAKPOINTS
+===================================== */
+
+@media (max-width: 1400px) {
+  .whiteboard-page {
+    --wb-canvas-width: 1400px;
+    --wb-canvas-height: 920px;
+  }
+}
+
+@media (max-width: 900px) {
+  .whiteboard-page {
+    --wb-canvas-width: 1100px;
+    --wb-canvas-height: 760px;
+  }
+
+  .whiteboard-sidebar {
+    display: none;
+  }
+
+  .whiteboard-header {
+    padding: 9px;
+  }
+
+  .whiteboard-header-actions {
+    gap: 5px;
+  }
+
+  .whiteboard-header-actions .ant-btn {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .whiteboard-page {
+    --wb-canvas-width: 900px;
+    --wb-canvas-height: 640px;
+  }
+
+  .whiteboard-save-status {
+    display: none;
+  }
+
+  .whiteboard-header-actions .ant-btn {
+    min-width: 34px;
+  }
+
+  .whiteboard-header-actions .ant-btn span {
+    display: none;
+  }
+
+  .whiteboard-toolbar {
+    width: 52px;
+    min-width: 52px;
+  }
+
+  .whiteboard-workspace {
+    padding: 10px;
+  }
+
+  .whiteboard-pages {
+    padding: 12px 12px 88px;
+  }
+}

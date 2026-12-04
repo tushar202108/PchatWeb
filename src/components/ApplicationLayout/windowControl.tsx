@@ -5,6 +5,7 @@ import {
   BorderOutlined,
   CloseOutlined,
 } from "@ant-design/icons";
+import SignUpIcon from "../../assets/chatLogo.png";
 import "./windowControl.css"
 export default function WindowControls() {
   const controls = window.chatStorage?.windowControls;
@@ -12,7 +13,13 @@ export default function WindowControls() {
   return (
     <div className="custom-window-bar">
       <div className="window-drag-area">
-        <span>pChats</span>
+        <img
+            src={SignUpIcon}
+            alt=""
+            className="auth-brand-icon"
+            aria-hidden="true"
+          />
+        <span>PChats</span>
       </div>
 
       <div className="window-actions">

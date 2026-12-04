@@ -5,7 +5,7 @@ import {
   useState,
   useRef,
 } from "react";
-import { Layout, Modal, message as antdMessage } from "antd";
+import {  Layout, Modal, message as antdMessage } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { EmojiClickData } from "emoji-picker-react";
 import { useAuth } from "../context/authContext";
@@ -53,6 +53,7 @@ import "../index.css";
 import { groupService } from "../services/groupServices";
 import { PushpinOutlined } from "@ant-design/icons";
 import type { LocalChatMessage } from "../DataStorage/chatStorage";
+import { AppstoreOutlined } from "@ant-design/icons";
 const { Sider, Content } = Layout;
 
 export default function ChatPage() {

@@ -1,0 +1,788 @@
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Button, Input, message, Tooltip } from "antd";
+import {
+  ArrowLeft,
+  Download,
+  FileImage,
+  FileText,
+  Save,
+  ZoomIn,
+  ZoomOut,
+  Maximize,
+  Plus,
+  Trash2,
+} from "lucide-react";
+
+import {
+  Canvas,
+  Rect,
+  Circle,
+  Line,
+  Triangle,
+  IText,
+} from "fabric";
+import { useParams, useLocation } from "react-router-dom";
+import { jsPDF } from "jspdf";
+import { useNavigate } from "react-router-dom";
+
+import WhiteboardCanvas from "./WhiteboardCanvas";
+import WhiteboardToolbar from "./WhiteboardToolbar";
+import WhiteboardSidebar from "./WhiteboardSidebar";
+
+import type {
+  WhiteboardTool,
+  WhiteboardShape,
+} from "../../types/whiteboard.types";
+import "./whiteboard.css";
+
+const STORAGE_KEY = "pchat_whiteboard_default";
+
+interface BoardPage {
+  id: string;
+  title: string;
+  canvas: any | null;
+}
+
+const createPage = (number: number): BoardPage => ({
+  id: `page-${Date.now()}-${number}`,
+  title: `Page ${number}`,
+  canvas: null,
+});
+
+const WhiteboardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { boardId } = useParams<{ boardId: string }>();
+  const location = useLocation();
+   const workspaceRef = useRef<HTMLElement | null>(null);
+  const groupId = location.state?.groupId;
+  const groupName = location.state?.groupName;
+
+  const STORAGE_KEY = boardId
+    ? `pchat_whiteboard_${boardId}`
+    : null;
+
+  const [boardTitle, setBoardTitle] = useState(
+    groupName ? `${groupName} Whiteboard` : "Untitled Board"
+  );
+
+  const [editingTitle, setEditingTitle] = useState(false);
+
+  const [tool, setTool] = useState<WhiteboardTool>("select");
+  const [color, setColor] = useState("#111827");
+  const [strokeWidth, setStrokeWidth] = useState(3);
+
+  const [pages, setPages] = useState<BoardPage[]>(() => {
+    if (!boardId) return [createPage(1)];
+
+    try {
+      const raw = localStorage.getItem(
+        `pchat_whiteboard_${boardId}`
+      );
+
+      if (raw) {
+        const saved = JSON.parse(raw);
+
+        if (Array.isArray(saved.pages) && saved.pages.length) {
+          return saved.pages.map((page: BoardPage) => ({
+            ...page,
+            canvas: page.canvas ?? null,
+          }));
+        }
+
+        if (saved.canvas) {
+          return [{
+            id: "page-1",
+            title: "Page 1",
+            canvas: saved.canvas,
+          }];
+        }
+      }
+    } catch (error) {
+      console.error("Failed to read saved whiteboard:", error);
+    }
+
+    return [createPage(1)];
+  });
+
+  const [activePageId, setActivePageId] = useState("");
+  const [canvas, setCanvas] = useState<Canvas | null>(null);
+  const [objectCount, setObjectCount] = useState(0);
+  const [zoom, setZoom] = useState(100);
+  const [saveStatus, setSaveStatus] = useState("Saved locally");
+
+  const canvasRefs = useRef<Map<string, Canvas>>(new Map());
+  const pageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const pagesRef = useRef(pages);
+  const activePageIdRef = useRef(activePageId);
+
+  const historyRef = useRef<Map<string, string[]>>(new Map());
+  const historyIndexRef = useRef<Map<string, number>>(new Map());
+
+  const restoringRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    pagesRef.current = pages;
+  }, [pages]);
+
+  useEffect(() => {
+    activePageIdRef.current = activePageId;
+  }, [activePageId]);
+
+  useEffect(() => {
+    if (!activePageId && pages.length) {
+      setActivePageId(pages[0].id);
+    }
+  }, [activePageId, pages]);
+
+  useEffect(() => {
+    const activeCanvas = canvasRefs.current.get(activePageId) ?? null;
+
+    setCanvas(activeCanvas);
+
+    if (activeCanvas) {
+      setObjectCount(activeCanvas.getObjects().length);
+      setZoom(Math.round(activeCanvas.getZoom() * 100));
+    } else {
+      setObjectCount(0);
+    }
+  }, [activePageId, pages]);
+
+  const saveLocally = useCallback(() => {
+    if (!STORAGE_KEY) {
+      setSaveStatus("Board ID missing");
+      return;
+    }
+
+    try {
+      const savedPages = pagesRef.current.map((page) => {
+        const instance = canvasRefs.current.get(page.id);
+
+        return {
+          id: page.id,
+          title: page.title,
+          canvas: instance
+            ? instance.toJSON()
+            : page.canvas,
+        };
+      });
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          boardId,
+          groupId,
+          title: boardTitle,
+          pages: savedPages,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+
+      setSaveStatus("Saved locally");
+    } catch (error) {
+      console.error("Whiteboard save failed:", error);
+      setSaveStatus("Save failed");
+      message.error("Unable to save whiteboard");
+    }
+  }, [STORAGE_KEY, boardId, groupId, boardTitle]);
+
+  const scheduleSave = useCallback(() => {
+    setSaveStatus("Saving...");
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+
+    saveTimerRef.current = setTimeout(() => {
+      saveLocally();
+    }, 500);
+  }, [saveLocally]);
+
+  const saveSnapshot = useCallback((pageId: string, instance: Canvas) => {
+    if (restoringRef.current) return;
+
+    const snapshot = JSON.stringify(instance.toJSON());
+   
+    const history = historyRef.current.get(pageId) ?? [];
+    const currentIndex = historyIndexRef.current.get(pageId) ?? -1;
+
+    const nextHistory = history.slice(0, currentIndex + 1);
+
+    if (nextHistory[nextHistory.length - 1] === snapshot) return;
+
+    nextHistory.push(snapshot);
+
+    const limitedHistory = nextHistory.slice(-50);
+
+    historyRef.current.set(pageId, limitedHistory);
+    historyIndexRef.current.set(pageId, limitedHistory.length - 1);
+  }, []);
+
+  const handleCanvasReady = useCallback(
+    (pageId: string, instance: Canvas) => {
+      canvasRefs.current.set(pageId, instance);
+
+      if (activePageIdRef.current === pageId) {
+        setCanvas(instance);
+        setObjectCount(instance.getObjects().length);
+      }
+
+      const initialSnapshot = JSON.stringify(instance.toJSON());
+
+      historyRef.current.set(pageId, [initialSnapshot]);
+      historyIndexRef.current.set(pageId, 0);
+
+      const handleChange = () => {
+        if (activePageIdRef.current === pageId) {
+          setObjectCount(instance.getObjects().length);
+        }
+
+        saveSnapshot(pageId, instance);
+        scheduleSave();
+      };
+
+      instance.on("object:added", handleChange);
+      instance.on("object:modified", handleChange);
+      instance.on("object:removed", handleChange);
+      instance.on("path:created", handleChange);
+    },
+    [saveSnapshot, scheduleSave]
+  );
+
+  const handleCanvasDispose = useCallback((pageId: string) => {
+    canvasRefs.current.delete(pageId);
+  }, []);
+
+  // const addPage = () => {
+  //   const newPage = createPage(pagesRef.current.length + 1);
+
+  //   setPages((previous) => [...previous, newPage]);
+  //   setActivePageId(newPage.id);
+
+  //   setTimeout(() => {
+  //     pageRefs.current.get(newPage.id)?.scrollIntoView({
+  //       behavior: "smooth",
+  //       block: "center",
+  //     });
+  //   }, 100);
+  // };
+
+
+  const addPage = () => {
+  const newPage = createPage(pagesRef.current.length + 1);
+
+  setPages((previous) => [...previous, newPage]);
+  setActivePageId(newPage.id);
+
+  requestAnimationFrame(() => {
+    const workspace = workspaceRef.current;
+    const targetPage = pageRefs.current.get(newPage.id);
+
+    if (workspace && targetPage) {
+      const targetTop =
+        targetPage.offsetTop -
+        Math.max(0, (workspace.clientHeight - targetPage.clientHeight) / 2);
+
+      workspace.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: "smooth",
+      });
+    }
+  });
+};
+
+
+  const deletePage = async (pageId: string) => {
+    if (pagesRef.current.length === 1) {
+      message.info("You must keep at least one page");
+      return;
+    }
+
+    const index = pagesRef.current.findIndex(
+      (page) => page.id === pageId
+    );
+
+    const nextPages = pagesRef.current.filter(
+      (page) => page.id !== pageId
+    );
+
+    const nextActivePage =
+      nextPages[Math.max(0, index - 1)] ?? nextPages[0];
+
+    const instance = canvasRefs.current.get(pageId);
+
+    canvasRefs.current.delete(pageId);
+    historyRef.current.delete(pageId);
+    historyIndexRef.current.delete(pageId);
+
+    if (instance) {
+      await instance.dispose();
+    }
+
+    pagesRef.current = nextPages;
+
+    setPages(nextPages);
+    setActivePageId(nextActivePage.id);
+
+    setTimeout(() => {
+      saveLocally();
+    }, 100);
+  };
+  const updateObjectCount = () => {
+    if (canvas) {
+      setObjectCount(canvas.getObjects().length);
+    }
+  };
+
+  const addShape = (shape: WhiteboardShape) => {
+    if (!canvas) return;
+
+    const common = {
+      left: 150,
+      top: 120,
+      stroke: color,
+      strokeWidth,
+      fill: "transparent",
+      selectable: true,
+    };
+
+    let object;
+
+    switch (shape) {
+      case "rectangle":
+        object = new Rect({
+          ...common,
+          width: 180,
+          height: 110,
+          rx: 4,
+          ry: 4,
+        });
+        break;
+
+      case "circle":
+        object = new Circle({
+          ...common,
+          radius: 65,
+        });
+        break;
+
+      case "line":
+        object = new Line([150, 120, 350, 220], {
+          stroke: color,
+          strokeWidth,
+        });
+        break;
+
+      case "arrow":
+        object = new Triangle({
+          left: 330,
+          top: 195,
+          width: 25,
+          height: 25,
+          fill: color,
+          angle: 135,
+        });
+
+        canvas.add(
+          new Line([150, 120, 335, 205], {
+            stroke: color,
+            strokeWidth,
+          })
+        );
+        break;
+    }
+
+    if (!object) return;
+
+    canvas.add(object);
+    canvas.setActiveObject(object);
+    canvas.requestRenderAll();
+    setTool("select");
+  };
+
+  const addText = () => {
+    if (!canvas) return;
+
+    const text = new IText("Double-click to edit text", {
+      left: 150,
+      top: 150,
+      fontSize: 24,
+      fill: color,
+      fontFamily: "Arial",
+      editable: true,
+    });
+
+    canvas.add(text);
+    canvas.setActiveObject(text);
+    canvas.requestRenderAll();
+    setTool("select");
+  };
+
+  const addStickyNote = () => {
+    if (!canvas) return;
+
+    const note = new IText("Write your note here...", {
+      left: 150,
+      top: 150,
+      width: 180,
+      fontSize: 18,
+      fill: "#422006",
+      backgroundColor: "#fef08a",
+      padding: 15,
+      fontFamily: "Arial",
+      editable: true,
+    });
+
+    canvas.add(note);
+    canvas.setActiveObject(note);
+    canvas.requestRenderAll();
+    setTool("select");
+  };
+
+  const deleteSelected = () => {
+    if (!canvas) return;
+
+    const selected = canvas.getActiveObjects();
+
+    if (!selected.length) {
+      message.info("Select an object to delete");
+      return;
+    }
+
+    selected.forEach((object) => canvas.remove(object));
+    canvas.discardActiveObject();
+    canvas.requestRenderAll();
+  };
+
+  const restoreHistory = async (index: number) => {
+    if (!canvas) return;
+
+    const pageId = activePageId;
+    const history = historyRef.current.get(pageId) ?? [];
+    const snapshot = history[index];
+
+    if (!snapshot) return;
+
+    try {
+      restoringRef.current = true;
+
+      await canvas.loadFromJSON(JSON.parse(snapshot));
+
+      canvas.requestRenderAll();
+      historyIndexRef.current.set(pageId, index);
+
+      restoringRef.current = false;
+
+      updateObjectCount();
+      saveLocally();
+    } catch (error) {
+      restoringRef.current = false;
+      console.error("History restore failed:", error);
+    }
+  };
+
+  const undo = () => {
+    const index = historyIndexRef.current.get(activePageId) ?? 0;
+
+    if (index <= 0) return;
+
+    void restoreHistory(index - 1);
+  };
+
+  const redo = () => {
+    const history = historyRef.current.get(activePageId) ?? [];
+    const index = historyIndexRef.current.get(activePageId) ?? 0;
+
+    if (index >= history.length - 1) return;
+
+    void restoreHistory(index + 1);
+  };
+
+  const changeZoom = (amount: number) => {
+    if (!canvas) return;
+
+    const nextZoom = Math.max(
+      0.3,
+      Math.min(2, canvas.getZoom() + amount)
+    );
+
+    canvas.setZoom(nextZoom);
+    canvas.requestRenderAll();
+    setZoom(Math.round(nextZoom * 100));
+  };
+
+  const fitCanvas = () => {
+    if (!canvas) return;
+
+    canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+    canvas.setZoom(1);
+    canvas.requestRenderAll();
+    setZoom(100);
+  };
+
+  const exportPNG = () => {
+    if (!canvas) return;
+
+    const data = canvas.toDataURL({
+      format: "png",
+      multiplier: 2,
+    });
+
+    const link = document.createElement("a");
+    link.href = data;
+    link.download = `${boardTitle || "whiteboard"}-${activePageId}.png`;
+    link.click();
+  };
+
+  const exportPDF = () => {
+    const instances = pagesRef.current
+      .map((page) => canvasRefs.current.get(page.id))
+      .filter((instance): instance is Canvas => Boolean(instance));
+
+    if (!instances.length) return;
+
+    const pdf = new jsPDF({
+      orientation: "landscape",
+      unit: "px",
+      format: [1200, 850],
+    });
+
+    instances.forEach((instance, index) => {
+      if (index > 0) {
+        pdf.addPage([1200, 850], "landscape");
+      }
+
+      const data = instance.toDataURL({
+        format: "png",
+        multiplier: 2,
+      });
+
+      pdf.addImage(data, "PNG", 0, 0, 1200, 850);
+    });
+
+    pdf.save(`${boardTitle || "whiteboard"}.pdf`);
+  };
+
+  const handleSave = () => {
+    saveLocally();
+    message.success("All whiteboard pages saved locally");
+  };
+
+  const handleTitleSave = () => {
+    setEditingTitle(false);
+    saveLocally();
+  };
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+
+      canvasRefs.current.forEach((instance) => {
+        void instance.dispose();
+      });
+
+      canvasRefs.current.clear();
+    };
+  }, []);
+  useEffect(() => {
+    if (!boardId) {
+      message.error("Whiteboard ID not found for this group");
+      navigate("/chat", { replace: true });
+    }
+  }, [boardId, navigate]);
+  useEffect(() => {
+    if (!STORAGE_KEY) return;
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+
+      if (raw) {
+        const saved = JSON.parse(raw);
+
+        if (saved.title) {
+          setBoardTitle(saved.title);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to restore whiteboard title:", error);
+    }
+  }, [STORAGE_KEY]);
+  return (
+    <div className="whiteboard-page" style={{ width: "100%"}}>
+      <header className="whiteboard-header">
+        <div className="whiteboard-header-left">
+          <Button
+            type="text"
+            icon={<ArrowLeft size={19} />}
+            onClick={() => navigate("/chat")}
+          />
+
+          <div className="whiteboard-title-area">
+            {editingTitle ? (
+              <Input
+                autoFocus
+                size="small"
+                value={boardTitle}
+                onChange={(event) => setBoardTitle(event.target.value)}
+                onBlur={handleTitleSave}
+                onPressEnter={handleTitleSave}
+                style={{ width: 220 }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="whiteboard-title-button"
+                onClick={() => setEditingTitle(true)}
+              >
+                {boardTitle}
+              </button>
+            )}
+
+            <span className="whiteboard-save-status">
+              {saveStatus}
+            </span>
+          </div>
+        </div>
+
+        <div className="whiteboard-header-actions">
+          <Tooltip title="Save all pages">
+            <Button icon={<Save size={17} />} onClick={handleSave}>
+              Save
+            </Button>
+          </Tooltip>
+
+          <Tooltip title="Export active page as PNG">
+            <Button icon={<FileImage size={17} />} onClick={exportPNG} />
+          </Tooltip>
+
+          <Tooltip title="Export all pages as PDF">
+            <Button icon={<FileText size={17} />} onClick={exportPDF} />
+          </Tooltip>
+
+          <Button
+            type="primary"
+            icon={<Download size={17} />}
+            onClick={exportPDF}
+          >
+            Export PDF
+          </Button>
+        </div>
+      </header>
+
+      <main className="whiteboard-main">
+        <WhiteboardToolbar
+          tool={tool}
+          setTool={setTool}
+          color={color}
+          setColor={setColor}
+          strokeWidth={strokeWidth}
+          setStrokeWidth={setStrokeWidth}
+          onShape={addShape}
+          onText={addText}
+          onSticky={addStickyNote}
+          onUndo={undo}
+          onRedo={redo}
+          onDelete={deleteSelected}
+        />
+
+        <section ref={workspaceRef} className="whiteboard-workspace whiteboard-multipage-workspace">
+          <div className="whiteboard-pages">
+            {pages.map((page, index) => (
+              <div
+                key={page.id}
+                ref={(element) => {
+                  if (element) {
+                    pageRefs.current.set(page.id, element);
+                  } else {
+                    pageRefs.current.delete(page.id);
+                  }
+                }}
+                className={`whiteboard-page-wrapper ${activePageId === page.id ? "active" : ""
+                  }`}
+                onMouseDown={() => setActivePageId(page.id)}
+              >
+                <div className="whiteboard-page-label">
+                  <span>{page.title || `Page ${index + 1}`}</span>
+
+                  <div className="whiteboard-page-actions">
+                    <span>{index + 1} / {pages.length}</span>
+
+                    <Tooltip title="Delete page">
+                      <Button
+                        danger
+                        type="text"
+                        size="small"
+                        icon={<Trash2 size={15} />}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deletePage(page.id);
+                        }}
+                      />
+                    </Tooltip>
+                  </div>
+                </div>
+
+                <WhiteboardCanvas
+                  pageId={page.id}
+                  initialData={page.canvas}
+                  active={activePageId === page.id}
+                  tool={tool}
+                  color={color}
+                  strokeWidth={strokeWidth}
+                  onReady={(instance) =>
+                    handleCanvasReady(page.id, instance)
+                  }
+                  onDispose={() => handleCanvasDispose(page.id)}
+                />
+              </div>
+            ))}
+
+            <Button
+              className="whiteboard-add-page-button"
+              icon={<Plus size={18} />}
+              onClick={addPage}
+            >
+              Add new page
+            </Button>
+          </div>
+
+          <div className="whiteboard-bottom-controls">
+            <Button
+              size="small"
+              icon={<ZoomOut size={15} />}
+              onClick={() => changeZoom(-0.1)}
+            />
+
+            <span>{zoom}%</span>
+
+            <Button
+              size="small"
+              icon={<ZoomIn size={15} />}
+              onClick={() => changeZoom(0.1)}
+            />
+
+            <Tooltip title="Fit active page">
+              <Button
+                size="small"
+                icon={<Maximize size={15} />}
+                onClick={fitCanvas}
+              />
+            </Tooltip>
+          </div>
+        </section>
+
+        <WhiteboardSidebar objectCount={objectCount} />
+      </main>
+    </div>
+  );
+};
+
+export default WhiteboardPage;

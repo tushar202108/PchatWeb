@@ -32,6 +32,7 @@ export function useChatData({
           groupDescription: group.groupDescription ?? "",
           groupImage: group.groupImage ?? "",
           isGroup: true,
+            boardId: group.boardId,
           lastMessage: "Group created",
           lastMessageAt: new Date(group.createdAt).getTime(),
           unread: 0,

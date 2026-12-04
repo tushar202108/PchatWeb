@@ -153,7 +153,7 @@ return (
           style={{ height: `${Math.round(5 + Number(level) * 13)}px` }}
         />
       ))}
-      {isSpeaking && <span className="voice-visualizer-label">{label}</span>}
+      {isSpeaking && <span className="voice-visualizer-label"></span>}
     </div>
   );
 }

@@ -257,18 +257,14 @@ export default function CallingModal({
                             <p>
                                 {activeCall.status === "RINGING"
                                     ? "Calling..."
-                                    : remoteStream
-                                        ? "Connected"
-                                        : "Connecting..."}
+                                    :""}
                             </p>
-
+                            <audio ref={remoteAudioRef} autoPlay />
                             {activeCall.status === "ACCEPTED" && (
                                 <div className="call-duration">
                                     {formatCallDuration(callDuration)}
                                 </div>
                             )}
-
-                            <audio ref={remoteAudioRef} autoPlay />
                         </>
                     )}
 
