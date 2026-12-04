@@ -328,10 +328,10 @@ export function useChatMessages(options: Options) {
                         : undefined,
 
                       // Never show a sender-side media preview.
-                      previewUrl: attachmentIsViewOnce
-                        ? ""
-                        : attachment.previewUrl,
-
+                      // previewUrl: attachmentIsViewOnce
+                      //   ? ""
+                      //   : attachment.previewUrl,
+                      previewUrl:"",
                       uploadProgress: 100,
                       uploadStatus: "uploaded" as const,
                     }

@@ -75,6 +75,83 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
 const attachmentSource =
   file instanceof Blob ? file : attachment.file;
 
+// useEffect(() => {
+//   let active = true;
+//   let objectUrl = "";
+
+//   const load = async () => {
+//     if (isViewOnce) {
+//       setPreviewUrl("");
+//       setLoading(false);
+//       return;
+//     }
+
+//     try {
+//       setLoading(true);
+//       setPreviewUrl("");
+
+//       const url = await loadAttachmentUrl(attachment);
+      
+
+//       const ownsUrl =
+//         url.startsWith("blob:") &&
+//         attachmentSource instanceof Blob;
+
+//       if (ownsUrl) {
+//         objectUrl = url;
+//       }
+
+//       // Component may have unmounted while the attachment was loading.
+//       if (!active) {
+//         if (objectUrl) {
+//           URL.revokeObjectURL(objectUrl);
+//           objectUrl = "";
+//         }
+//         return;
+//       }
+
+//       setPreviewUrl(url);
+//     } catch (error) {
+//       if (active) {
+//         console.error(
+//           `Failed to load attachment "${fileName}":`,
+//           error
+//         );
+//       }
+//     } finally {
+//       if (active) {
+//         setLoading(false);
+//       }
+//     }
+//   };
+
+//   void load();
+
+//   return () => {
+//     active = false;
+
+//     if (objectUrl) {
+//       URL.revokeObjectURL(objectUrl);
+//       objectUrl = "";
+//     }
+//   };
+// }, [
+//   attachmentSource,
+//   attachment.previewUrl,
+//   attachment.storageKey,
+//   attachment.dataUrl,
+//   attachment.url,
+//   attachment.type,
+//   attachment.name,
+//   isViewOnce,
+// ]);
+
+  // Open View Once media.
+ 
+ 
+
+// Normal attachments only.
+
 useEffect(() => {
   let active = true;
   let objectUrl = "";
@@ -90,31 +167,38 @@ useEffect(() => {
       setLoading(true);
       setPreviewUrl("");
 
-      const url = await loadAttachmentUrl(file);
+      // Use the normalized attachment metadata.
+      const url = await loadAttachmentUrl(attachment);
 
-      const ownsUrl =
-        url.startsWith("blob:") &&
-        attachmentSource instanceof Blob;
-
-      if (ownsUrl) {
-        objectUrl = url;
-      }
-
-      // Component may have unmounted while the attachment was loading.
       if (!active) {
-        if (objectUrl) {
-          URL.revokeObjectURL(objectUrl);
-          objectUrl = "";
+        if (url.startsWith("blob:")) {
+          URL.revokeObjectURL(url);
         }
         return;
+      }
+
+      // Keep track of locally-created Blob URLs.
+      if (
+        url.startsWith("blob:") &&
+        attachmentSource instanceof Blob
+      ) {
+        objectUrl = url;
       }
 
       setPreviewUrl(url);
     } catch (error) {
       if (active) {
         console.error(
-          `Failed to load attachment "${fileName}":`,
-          error
+          "ATTACHMENT LOAD FAILED:",
+          {
+            fileName,
+            id: attachment.id,
+            storageKey: attachment.storageKey,
+            url: attachment.url,
+            previewUrl: attachment.previewUrl,
+            dataUrl: attachment.dataUrl,
+            error,
+          }
         );
       }
     } finally {
@@ -131,13 +215,12 @@ useEffect(() => {
 
     if (objectUrl) {
       URL.revokeObjectURL(objectUrl);
-      objectUrl = "";
     }
   };
 }, [
-  attachmentSource,
-  attachment.previewUrl,
+  file,
   attachment.storageKey,
+  attachment.previewUrl,
   attachment.dataUrl,
   attachment.url,
   attachment.type,
@@ -145,8 +228,10 @@ useEffect(() => {
   isViewOnce,
 ]);
 
-  // Open View Once media.
- const handleOpenViewOnce = async () => {
+
+
+
+  const handleOpenViewOnce = async () => {
   if (
     !isViewOnce ||
     !canOpenViewOnce ||

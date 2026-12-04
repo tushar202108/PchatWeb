@@ -20,28 +20,46 @@ export const getAttachment = (file: AttachmentItem): Attachment => {
     ...raw,
     ...nestedFile,
 
+     id: raw.id ?? nestedFile.id,
+
     name:
       raw.name ??
       raw.fileName ??
+      nestedFile.name ??
       nestedFile.fileName ??
       "Attachment",
 
     type:
       raw.type ??
       raw.fileType ??
+      nestedFile.type ??
       nestedFile.fileType ??
       "",
 
     size:
       raw.size ??
       raw.fileSize ??
+      nestedFile.size ??
       nestedFile.fileSize ??
       0,
 
     url:
       raw.url ??
       raw.downloadUrl ??
+      nestedFile.url ??
       nestedFile.downloadUrl,
+
+    storageKey:
+      raw.storageKey ??
+      nestedFile.storageKey,
+
+    previewUrl:
+      raw.previewUrl ??
+      nestedFile.previewUrl,
+
+    dataUrl:
+      raw.dataUrl ??
+      nestedFile.dataUrl,
 
     viewOnce:
       raw.viewOnce === true ||
