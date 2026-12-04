@@ -28,7 +28,7 @@ export interface ChatMessage {
 }
 export interface Conversation {
   id: string;
-   boardId:string;
+  boardId?:string;
   name: string;
   lastMessage: string;
   unread?: number;

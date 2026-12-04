@@ -138,7 +138,7 @@ export interface VoiceVisualizerProps {
 export function VoiceVisualizer({
   levels,
   isSpeaking,
-  label = "Speaking",
+  // label = "Speaking",
   className = "",
 }: VoiceVisualizerProps) {
 return (

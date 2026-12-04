@@ -40,7 +40,7 @@ import type {
 } from "../../types/whiteboard.types";
 import "./whiteboard.css";
 
-const STORAGE_KEY = "pchat_whiteboard_default";
+// const STORAGE_KEY = "pchat_whiteboard_default";
 
 interface BoardPage {
   id: string;

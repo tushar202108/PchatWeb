@@ -343,7 +343,7 @@ export const CHANGELOG_DATA = [
     {
     id: 31,
     title: "V-0.2.0",
-    date: "Dec 03, 2026", 
+    date: "Dec 04, 2026", 
     tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
     logs: [
       {

@@ -53,7 +53,6 @@ import "../index.css";
 import { groupService } from "../services/groupServices";
 import { PushpinOutlined } from "@ant-design/icons";
 import type { LocalChatMessage } from "../DataStorage/chatStorage";
-import { AppstoreOutlined } from "@ant-design/icons";
 const { Sider, Content } = Layout;
 
 export default function ChatPage() {
