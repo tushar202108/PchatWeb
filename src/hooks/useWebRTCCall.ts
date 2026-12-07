@@ -1,11 +1,10 @@
 
 import { useCallback, useRef, useState } from "react";
 import {
-  callService,
   type CallSignal,
   type CallType,
-} from "../services/Calling/callService";
-
+} from "../types/calling.types";
+import { callService } from "../services/Calling/callService";
 interface WebRTCCallInfo {
   callId: string;
   peerId: string;

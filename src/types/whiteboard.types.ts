@@ -24,3 +24,11 @@ export interface WhiteboardMember {
   name: string;
   avatar?: string;
 }
+export interface WhiteboardActivity {
+  activityType: string;
+  boardId: string;
+  groupId: string;
+  pageId: string;
+  canvas: any;
+  timestamp?: string;
+}

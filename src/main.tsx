@@ -8,8 +8,8 @@ import { AuthProvider } from "./context/authContext";
 import { WebSocketProvider } from "./context/WebSocketContext";
 import "./index.css";
 import { ThemeProvider } from "./theme/themeContext";
-import GlobalBroadcastListener from "./context/GlobalBroadcastListener";
-
+import GlobalBroadcastListener from "./context/GlobalWebSocketListener";
+import { CallProvider } from "./context/CallProvider";
 ReactDOM.createRoot(document.getElementById("root")!).render(
  <React.StrictMode>
   <ThemeProvider>
@@ -26,7 +26,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <AuthProvider>
           <WebSocketProvider>
              <GlobalBroadcastListener/>
-            <AppRouter />
+               <CallProvider>  <AppRouter /></CallProvider>
+          
           </WebSocketProvider>
         </AuthProvider>
       </HashRouter>

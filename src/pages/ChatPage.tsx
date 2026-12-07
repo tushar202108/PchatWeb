@@ -1,17 +1,21 @@
 
 import {
   useCallback,
-  useMemo, useEffect,
+  useMemo,
+  useEffect,
   useState,
   useRef,
 } from "react";
-import {  Layout, Modal, message as antdMessage } from "antd";
+
+import { Layout, Modal, message as antdMessage } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { EmojiClickData } from "emoji-picker-react";
+
 import { useAuth } from "../context/authContext";
 import { useWebSocket } from "../context/WebSocketContext";
+import { useCall } from "../context/CallProvider";
+
 import { useChatHandlers } from "../hooks/useChatHandlers";
-import { useChatSocket } from "../hooks/useChatSocket";
 import { useChatState } from "../hooks/chats/useChatState";
 import { useChatData } from "../hooks/chats/useChatData";
 import { useChatPersistence } from "../hooks/chats/useChatPersistence";
@@ -20,74 +24,56 @@ import { useChatForwarding } from "../hooks/chats/useChatForwarding";
 import { useChatConversationActions } from "../hooks/chats/useChatConversationActions";
 import { useChatWallpaper } from "../hooks/chats/useChatWallpaper";
 import { useChatNotifications } from "../hooks/chats/useChatNotifications";
-import { callService, type CallType, } from "../services/Calling/callService";
+
 import ChatSidebar from "../components/chat/ChatSidebar";
 import ChatHeader from "../components/chat/ChatHeader";
 import MessageList from "../components/chat/MessageList";
 import MessageComposer from "../components/chat/MessageComposer";
 import EmptyChat from "../components/chat/EmptyChat";
+
 import NewChatModal from "../components/modals/NewChatModal";
 import CreateGroupModal from "../components/modals/CreateGroupModal";
+
 import type { NewChatContact } from "../types/NewChatModal.types";
 import { useDeletionMessage } from "../components/DeletetionMessage";
 import MessageSelectionToolbar from "../components/Actions/MessageSelectionToolbar";
 import ForwardMessageModal from "../components/ForwardMessageModal/ForwardMessageModal";
 import GroupInfoModal from "../components/Group/GroupInfoModal";
 import ConversationDetailsDrawer from "../components/sideDrawer/ConversationDetailsDrawer";
-import { useWebRTCCall } from "../hooks/useWebRTCCall";
-import CallingModal from "../components/call/CallingModal";
+
 import type {
   ChatMessage,
   Conversation,
   PinnedMessage,
 } from "../types/chats.type";
-import type {
-  ProfileMenuAction,
-} from "../types/profileMenu.types";
-import {
-  localChatService,
-} from "../services/localChatService";
+
+import type { ProfileMenuAction } from "../types/profileMenu.types";
+
+import { localChatService } from "../services/localChatService";
 import { tokenStore } from "../Axios/axiosService";
 import sys from "../constant/navigation.json";
 import "../index.css";
+
 import { groupService } from "../services/groupServices";
 import { PushpinOutlined } from "@ant-design/icons";
-import type { LocalChatMessage } from "../DataStorage/chatStorage";
+
 const { Sider, Content } = Layout;
 
 export default function ChatPage() {
   const { user, signOut } = useAuth();
-  const { connected, publish, subscribe } = useWebSocket();
+  const { connected, publish } = useWebSocket();
   const navigate = useNavigate();
+
+  // Global calling state and actions.
+  // CallingModal and WebRTC are owned by CallProvider.
+  const { startCall: startGlobalCall } = useCall();
+
   const userId = String(user?.id ?? "");
+  const userEmail = String(user?.email ?? "");
+
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [viewOnce, setViewOnce] = useState(false);
-  const userEmail = String(user?.email ?? "");
-  const [incomingCall, setIncomingCall] = useState<any>(null);
-  console.log("incomingCall", incomingCall)
-  const [callDuration, setCallDuration] = useState(0);
-  const [activeCall, setActiveCall] = useState<{
-    callId: string;
-    receiverId: string;
-    callType: CallType;
-    status: "RINGING" | "ACCEPTED";
-    callerName?: string;
-  } | null>(null);
-  const {
-    localStream,
-    remoteStream,
-    mediaError,
-    isMuted,
-    isCameraOff,
-    prepareOutgoingCall,
-    acceptIncomingMedia,
-    handleWebRTCSignal,
-    cleanup: cleanupWebRTC,
-    toggleMute,
-    toggleCamera,
-  } = useWebRTCCall();
 
-  const ringtoneRef = useRef<HTMLAudioElement | null>(null);
   const {
     conversations,
     setConversations,
@@ -117,7 +103,6 @@ export default function ChatPage() {
     setLocalDataLoaded,
     onlineUsers,
     setOnlineUsers,
-    // existingOnlineUsers,
     setExistingOnlineUsers,
     profileStatus,
     setProfileStatus,
@@ -132,16 +117,18 @@ export default function ChatPage() {
     selectedMessageIds,
     setSelectedMessageIds,
     attachmentProgress,
-    // setAttachmentProgress,
     groupInfoOpen,
     setGroupInfoOpen,
     isUploading,
-    // setIsUploading,
     conversationsRef,
     selectedRef,
     messages,
     selectedMessages,
   } = useChatState();
+
+  // ---------------------------------------------------------------------------
+  // Chat data
+  // ---------------------------------------------------------------------------
 
   const {
     loadMyGroups,
@@ -154,12 +141,13 @@ export default function ChatPage() {
     sidebarTab,
     contacts,
   });
-  // Load groups automatically after login and local chat restoration
+
   useEffect(() => {
     if (!userId || !localDataLoaded) return;
 
     void loadMyGroups();
   }, [userId, localDataLoaded, loadMyGroups]);
+
   useChatPersistence({
     userId,
     conversations,
@@ -170,16 +158,21 @@ export default function ChatPage() {
     setLocalDataLoaded,
   });
 
+  // ---------------------------------------------------------------------------
+  // Messages
+  // ---------------------------------------------------------------------------
+
   const {
     sendMessage,
-    downloadIncomingAttachments, handleRetryAttachment, publishPinMessages
+    downloadIncomingAttachments,
+    handleRetryAttachment,
+    publishPinMessages,
   } = useChatMessages({
     userEmail,
     userId,
     selected,
     draft,
     attachments,
-    // pinnedMessages:selected?.pinnedMessages??[],
     setDraft,
     setAttachments,
     setShowEmojiPicker,
@@ -187,22 +180,32 @@ export default function ChatPage() {
     setConversations,
     publish,
     replyingTo,
-    setReplyingTo, viewOnce,
+    setReplyingTo,
+    viewOnce,
     setViewOnce,
   });
+
+  // ---------------------------------------------------------------------------
+  // WebSocket message handlers
+  // GlobalBroadcastListener owns the actual subscriptions.
+  // ChatPage only processes chat events while it is mounted.
+  // Call events are handled by CallProvider, NOT here.
+  // ---------------------------------------------------------------------------
 
   const {
     handleExistingUserStatus,
     handleUserStatus,
     handleIncomingMessage,
     handleUserAcknowledge,
-    sendReadAcknowledgement, publishViewOnceOpened,
+    sendReadAcknowledgement,
+    publishViewOnceOpened,
   } = useChatHandlers({
     user,
     connected,
     publish,
     conversationsRef,
-    selectedRef, setSelected,
+    selectedRef,
+    setSelected,
     messagesByConversation,
     setMessagesByConversation,
     setConversations,
@@ -214,14 +217,16 @@ export default function ChatPage() {
   const handleIncomingSocketMessage = useCallback(
     (received: any) => {
       if (received?.type === "GROUP_CREATED") {
-        console.log("GROUP_CREATED notification received. Refreshing groups...");
+        console.log(
+          "GROUP_CREATED notification received. Refreshing groups...",
+        );
         void loadMyGroups();
         return;
       }
 
       handleIncomingMessage(received);
     },
-    [handleIncomingMessage, loadMyGroups]
+    [handleIncomingMessage, loadMyGroups],
   );
 
   const handleIncomingGroupMessage = useCallback(
@@ -229,135 +234,118 @@ export default function ChatPage() {
       console.log("🔥 GROUP MESSAGE RECEIVED:", received);
       handleIncomingMessage(received);
     },
-    [handleIncomingMessage]
+    [handleIncomingMessage],
   );
-  const handleIncomingCallSignal = useCallback(
-    (signal: any) => {
-      console.log("Call signal received:", signal);
 
-      switch (signal.signalType) {
-        case "CALL_REQUEST": {
-          if (activeCall || incomingCall) {
-            callService.sendSignal({
-              callId: signal.callId,
-              receiverId: signal.senderId,
-              signalType: "CALL_BUSY",
-              callType: signal.callType,
-              data: {},
-            });
-            return;
-          }
+  useEffect(() => {
+    const handlePrivateMessageEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      handleIncomingSocketMessage(data);
+    };
 
-          setIncomingCall({
-            callId: signal.callId,
-            callerId: signal.senderId,
-            callType: signal.callType,
-          });
+    const handleGroupMessageEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      handleIncomingGroupMessage(data);
+    };
 
-          break;
-        }
+    const handleAcknowledgementEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      handleUserAcknowledge(data);
+    };
 
-        case "CALL_ACCEPT": {
-          setActiveCall((current) => {
-            if (!current || current.callId !== signal.callId) return current;
+    const handleUserStatusEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      handleUserStatus(data);
+    };
 
-            return {
-              ...current,
-              status: "ACCEPTED",
-            };
-          });
+    const handleExistingOnlineUsersEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      handleExistingUserStatus(data);
+    };
 
-          void handleWebRTCSignal(signal);
-          break;
-        }
+    const handleGroupNotificationEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail;
 
-        case "CALL_OFFER":
-        case "CALL_ANSWER":
-        case "ICE_CANDIDATE": {
-          void handleWebRTCSignal(signal);
-          break;
-        }
-
-        case "CALL_REJECT": {
-          if (activeCall?.callId === signal.callId) {
-            void saveCallHistory(activeCall, 0, "REJECTED");
-            setActiveCall(null);
-            antdMessage.info("Call was rejected");
-          }
-          cleanupWebRTC();
-          break;
-        }
-
-        case "CALL_BUSY": {
-          if (activeCall?.callId === signal.callId) {
-            void saveCallHistory(activeCall, 0, "MISSED");
-            setActiveCall(null);
-            antdMessage.info("User is busy");
-          }
-          cleanupWebRTC();
-          break;
-        }
-        // case "CALL_END": {
-        //   setActiveCall((current) =>
-        //     current?.callId === signal.callId ? null : current
-        //   );
-
-        //   setIncomingCall((current: any) =>
-        //     current?.callId === signal.callId ? null : current
-        //   );
-
-        //   cleanupWebRTC();
-
-        //   if (signal.signalType === "CALL_REJECT") {
-        //     antdMessage.info("Call was rejected");
-        //   } else if (signal.signalType === "CALL_BUSY") {
-        //     antdMessage.info("User is busy");
-        //   }
-
-        //   break;
-        // }
-
-        case "CALL_END": {
-          // Caller cancelled while receiver was still ringing.
-          if (incomingCall?.callId === signal.callId) {
-            void saveCallHistory(incomingCall, 0, "MISSED", false);
-            setIncomingCall(null);
-          }
-
-          // An accepted call ended.
-          if (activeCall?.callId === signal.callId) {
-            void saveCallHistory(activeCall, callDuration, "COMPLETED");
-            setActiveCall(null);
-          }
-
-          cleanupWebRTC();
-          break;
-        }
-
-        default:
-          console.warn("Unknown call signal:", signal);
+      if (data?.type === "GROUP_CREATED") {
+        console.log("Group created notification received");
+        void loadMyGroups();
       }
-    },
-    [
-      activeCall,
-      incomingCall,
-      handleWebRTCSignal,
-      cleanupWebRTC, callDuration,
-    ]
-  );
+    };
 
+    window.addEventListener(
+      "pchat:incoming-message",
+      handlePrivateMessageEvent,
+    );
 
-  useChatSocket({
-    connected,
-    localDataLoaded,
-    subscribe,
-    onIncomingMessage: handleIncomingSocketMessage,
-    onIncomingGroupMessage: handleIncomingGroupMessage,
-    onUserStatus: handleUserStatus,
-    existingOnlineUser: handleExistingUserStatus,
-    userAcknowledge: handleUserAcknowledge,
-    onCallSignal: handleIncomingCallSignal,
-  });
+    window.addEventListener(
+      "pchat:incoming-group-message",
+      handleGroupMessageEvent,
+    );
+
+    window.addEventListener(
+      "pchat:message-ack",
+      handleAcknowledgementEvent,
+    );
+
+    window.addEventListener(
+      "pchat:user-status",
+      handleUserStatusEvent,
+    );
+
+    window.addEventListener(
+      "pchat:existing-online-users",
+      handleExistingOnlineUsersEvent,
+    );
+
+    window.addEventListener(
+      "pchat:group-notification",
+      handleGroupNotificationEvent,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "pchat:incoming-message",
+        handlePrivateMessageEvent,
+      );
+
+      window.removeEventListener(
+        "pchat:incoming-group-message",
+        handleGroupMessageEvent,
+      );
+
+      window.removeEventListener(
+        "pchat:message-ack",
+        handleAcknowledgementEvent,
+      );
+
+      window.removeEventListener(
+        "pchat:user-status",
+        handleUserStatusEvent,
+      );
+
+      window.removeEventListener(
+        "pchat:existing-online-users",
+        handleExistingOnlineUsersEvent,
+      );
+
+      window.removeEventListener(
+        "pchat:group-notification",
+        handleGroupNotificationEvent,
+      );
+    };
+  }, [
+    handleIncomingSocketMessage,
+    handleIncomingGroupMessage,
+    handleUserAcknowledge,
+    handleUserStatus,
+    handleExistingUserStatus,
+    loadMyGroups,
+  ]);
+
+  // ---------------------------------------------------------------------------
+  // Conversation actions
+  // ---------------------------------------------------------------------------
+
   const {
     toggleArchive,
     handleSelectConversation,
@@ -383,6 +371,64 @@ export default function ChatPage() {
     setSidebarQuery,
     sendReadAcknowledgement,
   });
+
+  // ---------------------------------------------------------------------------
+  // Preserve the last opened conversation when navigating to Whiteboard.
+  // ---------------------------------------------------------------------------
+
+  const selectedConversationStorageKey =
+    `pchat_last_selected_conversation_${userId}`;
+
+  const restoredConversationRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!userId || !selected?.id) return;
+
+    sessionStorage.setItem(
+      selectedConversationStorageKey,
+      String(selected.id),
+    );
+  }, [
+    userId,
+    selected?.id,
+    selectedConversationStorageKey,
+  ]);
+
+  useEffect(() => {
+    if (!userId || !localDataLoaded || selected) return;
+
+    const savedConversationId = sessionStorage.getItem(
+      selectedConversationStorageKey,
+    );
+
+    if (!savedConversationId) return;
+
+    const conversation = conversations.find(
+      (item) => String(item.id) === savedConversationId,
+    );
+
+    if (!conversation) return;
+
+    if (restoredConversationRef.current === savedConversationId) {
+      return;
+    }
+
+    restoredConversationRef.current = savedConversationId;
+
+    void handleSelectConversation(conversation);
+  }, [
+    userId,
+    localDataLoaded,
+    selected,
+    conversations,
+    selectedConversationStorageKey,
+    handleSelectConversation,
+  ]);
+
+  // ---------------------------------------------------------------------------
+  // Wallpaper
+  // ---------------------------------------------------------------------------
+
   const { handleWallpaperChange } = useChatWallpaper({
     userId,
     conversationId: selected?.id ?? "",
@@ -391,6 +437,11 @@ export default function ChatPage() {
   });
 
   useChatNotifications();
+
+  // ---------------------------------------------------------------------------
+  // Conversation images
+  // ---------------------------------------------------------------------------
+
   const conversationImages = useMemo(() => {
     const conversationMessages =
       messagesByConversation[selected?.id ?? ""] ?? [];
@@ -407,10 +458,15 @@ export default function ChatPage() {
         );
       });
   }, [messagesByConversation, selected?.id]);
+
+  // ---------------------------------------------------------------------------
+  // Delete message
+  // ---------------------------------------------------------------------------
+
   const handleMessageDeleted = useCallback(
     (
       messageId: string | number,
-      deletedForEveryone: boolean
+      deletedForEveryone: boolean,
     ) => {
       if (!selected) return;
 
@@ -421,22 +477,22 @@ export default function ChatPage() {
 
       const updatedMessages = deletedForEveryone
         ? currentMessages.map((message) =>
-          String(message.id) === String(messageId)
-            ? {
-              ...message,
-              text: "",
-              attachments: [],
-              replyTo: undefined,
-              deleted: true,
-              deletedForEveryone: true,
-              deletedAt: Date.now(),
-            }
-            : message
-        )
+            String(message.id) === String(messageId)
+              ? {
+                  ...message,
+                  text: "",
+                  attachments: [],
+                  replyTo: undefined,
+                  deleted: true,
+                  deletedForEveryone: true,
+                  deletedAt: Date.now(),
+                }
+              : message,
+          )
         : currentMessages.filter(
-          (message) =>
-            String(message.id) !== String(messageId)
-        );
+            (message) =>
+              String(message.id) !== String(messageId),
+          );
 
       setMessagesByConversation((current) => ({
         ...current,
@@ -447,22 +503,22 @@ export default function ChatPage() {
         current.map((conversation) =>
           conversation.id === conversationId
             ? {
-              ...conversation,
-              lastMessage:
-                updatedMessages.length > 0
-                  ? (
-                    updatedMessages[
-                      updatedMessages.length - 1
-                    ].deleted
-                      ? "This message was deleted"
-                      : updatedMessages[
-                        updatedMessages.length - 1
-                      ].text
-                  ) || ""
-                  : "",
-            }
-            : conversation
-        )
+                ...conversation,
+                lastMessage:
+                  updatedMessages.length > 0
+                    ? (
+                        updatedMessages[
+                          updatedMessages.length - 1
+                        ].deleted
+                          ? "This message was deleted"
+                          : updatedMessages[
+                              updatedMessages.length - 1
+                            ].text
+                      ) || ""
+                    : "",
+              }
+            : conversation,
+        ),
       );
     },
     [
@@ -470,8 +526,12 @@ export default function ChatPage() {
       messagesByConversation,
       setMessagesByConversation,
       setConversations,
-    ]
+    ],
   );
+
+  // ---------------------------------------------------------------------------
+  // Clear group chat
+  // ---------------------------------------------------------------------------
 
   const handleClearGroupChat = async (groupId: string) => {
     if (!userId) return;
@@ -487,14 +547,19 @@ export default function ChatPage() {
       current.map((conversation) =>
         conversation.id === groupId
           ? {
-            ...conversation,
-            lastMessage: "",
-            unread: 0,
-          }
-          : conversation
-      )
+              ...conversation,
+              lastMessage: "",
+              unread: 0,
+            }
+          : conversation,
+      ),
     );
   };
+
+  // ---------------------------------------------------------------------------
+  // Message deletion modal
+  // ---------------------------------------------------------------------------
+
   const {
     handleDeleteMessage,
     deletionModal,
@@ -506,20 +571,27 @@ export default function ChatPage() {
     onMessageDeleted: handleMessageDeleted,
   });
 
+  // ---------------------------------------------------------------------------
+  // New chat
+  // ---------------------------------------------------------------------------
+
   const onNewChatSelect = useCallback(
     (contact: NewChatContact) => {
       handleNewChatSelect(
         contact,
-        () => setNewChatVisible(false)
+        () => setNewChatVisible(false),
       );
     },
-    [handleNewChatSelect, setNewChatVisible]
+    [handleNewChatSelect, setNewChatVisible],
   );
-
 
   const handleEmojiClick = (emojiData: EmojiClickData) => {
     setDraft((current) => current + emojiData.emoji);
   };
+
+  // ---------------------------------------------------------------------------
+  // Create group
+  // ---------------------------------------------------------------------------
 
   const handleCreateGroup = async () => {
     await loadMyGroups();
@@ -529,8 +601,12 @@ export default function ChatPage() {
     setCreateGroupVisible(false);
   };
 
+  // ---------------------------------------------------------------------------
+  // Profile menu
+  // ---------------------------------------------------------------------------
+
   const handleProfileAction = async (
-    action: ProfileMenuAction
+    action: ProfileMenuAction,
   ) => {
     switch (action) {
       case "profile":
@@ -549,7 +625,7 @@ export default function ChatPage() {
       case "logout":
         try {
           const refreshToken = localStorage.getItem(
-            "app_refresh_token"
+            "app_refresh_token",
           );
 
           await signOut({
@@ -565,6 +641,10 @@ export default function ChatPage() {
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // Forward messages
+  // ---------------------------------------------------------------------------
+
   const {
     forwardMessageToConversation,
   } = useChatForwarding({
@@ -575,15 +655,15 @@ export default function ChatPage() {
   });
 
   const handleForwardSelectedMessages = (
-    selectedItems: ChatMessage[]
+    selectedItems: ChatMessage[],
   ) => {
     const validMessages = selectedItems.filter(
-      (message) => !message.deleted
+      (message) => !message.deleted,
     );
 
     if (!validMessages.length) {
       antdMessage.warning(
-        "Deleted messages cannot be forwarded"
+        "Deleted messages cannot be forwarded",
       );
       return;
     }
@@ -598,13 +678,13 @@ export default function ChatPage() {
 
   const handleConfirmForward = async (
     selectedItems: ChatMessage[],
-    targetConversation: Conversation
+    targetConversation: Conversation,
   ) => {
     try {
       for (const message of selectedItems) {
         await forwardMessageToConversation(
           message,
-          targetConversation
+          targetConversation,
         );
       }
 
@@ -613,7 +693,7 @@ export default function ChatPage() {
       handleCancelMessageSelection();
 
       antdMessage.success(
-        "Messages forwarded successfully"
+        "Messages forwarded successfully",
       );
     } catch (error) {
       console.error("Forward message failed:", error);
@@ -621,7 +701,7 @@ export default function ChatPage() {
       antdMessage.error(
         error instanceof Error
           ? error.message
-          : "Unable to forward message"
+          : "Unable to forward message",
       );
     }
   };
@@ -629,19 +709,19 @@ export default function ChatPage() {
   const isSelectionMode = selectedMessageIds.length > 0;
 
   const handleToggleMessageSelection = (
-    chatMessage: ChatMessage
+    chatMessage: ChatMessage,
   ) => {
     const messageId = String(chatMessage.id);
 
     setSelectedMessageIds((current) =>
       current.includes(messageId)
         ? current.filter((id) => id !== messageId)
-        : [...current, messageId]
+        : [...current, messageId],
     );
   };
 
   const handleCopySelectedMessages = async (
-    selectedItems: ChatMessage[]
+    selectedItems: ChatMessage[],
   ) => {
     try {
       const copiedText = selectedItems
@@ -665,7 +745,7 @@ export default function ChatPage() {
   };
 
   const handleDeleteSelectedMessages = (
-    selectedItems: ChatMessage[]
+    selectedItems: ChatMessage[],
   ) => {
     if (!selected || selectedItems.length === 0) return;
 
@@ -685,20 +765,20 @@ export default function ChatPage() {
               localChatService.deleteMessage(
                 userId,
                 conversationId,
-                String(item.id)
-              )
-            )
+                String(item.id),
+              ),
+            ),
           );
 
           const deletedIds = new Set(
-            selectedItems.map((item) => String(item.id))
+            selectedItems.map((item) => String(item.id)),
           );
 
           const remainingMessages = (
             messagesByConversation[conversationId] ?? []
           ).filter(
             (item) =>
-              !deletedIds.has(String(item.id))
+              !deletedIds.has(String(item.id)),
           );
 
           setMessagesByConversation((current) => ({
@@ -710,39 +790,44 @@ export default function ChatPage() {
             current.map((conversation) =>
               conversation.id === conversationId
                 ? {
-                  ...conversation,
-                  lastMessage:
-                    remainingMessages.length > 0
-                      ? remainingMessages[
-                        remainingMessages.length - 1
-                      ].text
-                      : "",
-                }
-                : conversation
-            )
+                    ...conversation,
+                    lastMessage:
+                      remainingMessages.length > 0
+                        ? remainingMessages[
+                            remainingMessages.length - 1
+                          ].text
+                        : "",
+                  }
+                : conversation,
+            ),
           );
 
           setSelectedMessageIds([]);
 
           antdMessage.success(
-            "Selected messages deleted"
+            "Selected messages deleted",
           );
         } catch (error) {
           console.error(
             "Failed to delete selected messages:",
-            error
+            error,
           );
 
           antdMessage.error(
-            "Unable to delete selected messages"
+            "Unable to delete messages",
           );
         }
       },
     });
   };
+
+  // ---------------------------------------------------------------------------
+  // Group image
+  // ---------------------------------------------------------------------------
+
   const handleChangeGroupImage = async (
     groupId: string,
-    file: File
+    file: File,
   ): Promise<string> => {
     const formData = new FormData();
 
@@ -750,11 +835,16 @@ export default function ChatPage() {
 
     const response = await groupService.updateGroupDetails(
       groupId,
-      formData
+      formData,
     );
 
     return response?.groupImage ?? response?.data?.groupImage ?? "";
   };
+
+  // ---------------------------------------------------------------------------
+  // Group details updated
+  // ---------------------------------------------------------------------------
+
   const handleGroupDetailsUpdated = useCallback(
     (
       conversationId: string,
@@ -762,38 +852,43 @@ export default function ChatPage() {
         name?: string;
         groupDescription?: string;
         groupImage?: string;
-      }
+      },
     ) => {
       setConversations((prev) =>
         prev.map((conversation) =>
           conversation.id === conversationId
             ? {
-              ...conversation,
-              ...updatedDetails,
-            }
-            : conversation
-        )
+                ...conversation,
+                ...updatedDetails,
+              }
+            : conversation,
+        ),
       );
 
       setSelected((prev) =>
         prev?.id === conversationId
           ? {
-            ...prev,
-            ...updatedDetails,
-          }
-          : prev
+              ...prev,
+              ...updatedDetails,
+            }
+          : prev,
       );
     },
-    [setConversations, setSelected]
+    [setConversations, setSelected],
   );
+
   const isSelectedGroup = Boolean(
     selected &&
-    (
-      selected.isGroup ||
-      selected.groupId ||
-      !selected.username
-    )
+      (
+        selected.isGroup ||
+        selected.groupId ||
+        !selected.username
+      ),
   );
+
+  // ---------------------------------------------------------------------------
+  // Leave group
+  // ---------------------------------------------------------------------------
 
   const handleLeaveGroup = async (
     groupId: string,
@@ -803,24 +898,23 @@ export default function ChatPage() {
         mail: string;
         name: string;
       };
-    }
+    },
   ) => {
     if (!userId) return;
 
-    // First leave the group on the backend.
     await groupService.leaveGroupMember(groupId, payload);
 
-    // Use the local conversation ID, which may differ from groupId.
     const conversationId = selected?.id ?? groupId;
 
-    // Then remove this user's local conversation and messages.
     await localChatService.deleteConversation(
       userId,
-      conversationId
+      conversationId,
     );
 
     setConversations((current) =>
-      current.filter((item) => item.id !== conversationId)
+      current.filter(
+        (item) => item.id !== conversationId,
+      ),
     );
 
     setMessagesByConversation((current) => {
@@ -833,14 +927,18 @@ export default function ChatPage() {
     setMobileView("sidebar");
   };
 
+  // ---------------------------------------------------------------------------
+  // Pinned messages
+  // ---------------------------------------------------------------------------
+
   const pinnedMessages = selected?.pinnedMessages ?? [];
 
   const pinnedMessageIds = pinnedMessages.map(
-    (item) => item.messageId
+    (item) => item.messageId,
   );
 
   const updatePinnedMessages = (
-    nextPins: PinnedMessage[]
+    nextPins: PinnedMessage[],
   ) => {
     if (!selected) return;
 
@@ -849,15 +947,21 @@ export default function ChatPage() {
     setConversations((previous) =>
       previous.map((conversation) =>
         conversation.id === conversationId
-          ? { ...conversation, pinnedMessages: nextPins }
-          : conversation
-      )
+          ? {
+              ...conversation,
+              pinnedMessages: nextPins,
+            }
+          : conversation,
+      ),
     );
 
     setSelected((previous) =>
       previous?.id === conversationId
-        ? { ...previous, pinnedMessages: nextPins }
-        : previous
+        ? {
+            ...previous,
+            pinnedMessages: nextPins,
+          }
+        : previous,
     );
   };
 
@@ -865,17 +969,27 @@ export default function ChatPage() {
     if (!selected) return;
 
     if (message.deleted || message.deletedForEveryone) {
-      antdMessage.warning("Deleted messages cannot be pinned");
+      antdMessage.warning(
+        "Deleted messages cannot be pinned",
+      );
       return;
     }
 
     const messageId = String(message.id);
     const currentPins = selected.pinnedMessages ?? [];
 
-    if (currentPins.some((pin) => pin.messageId === messageId)) return;
+    if (
+      currentPins.some(
+        (pin) => pin.messageId === messageId,
+      )
+    ) {
+      return;
+    }
 
     if (currentPins.length >= 3) {
-      antdMessage.warning("You can pin up to 3 messages in a conversation");
+      antdMessage.warning(
+        "You can pin up to 3 messages in a conversation",
+      );
       return;
     }
 
@@ -890,27 +1004,33 @@ export default function ChatPage() {
     updatePinnedMessages(nextPins);
 
     publishPinMessages(
-      nextPins.map((pin) => pin.messageId)
+      nextPins.map((pin) => pin.messageId),
     );
   };
+
   const handleUnpinMessage = (message: ChatMessage) => {
     if (!selected) return;
 
     const messageId = String(message.id);
 
-    const nextPins = (selected.pinnedMessages ?? []).filter(
-      (pin) => pin.messageId !== messageId
+    const nextPins = (
+      selected.pinnedMessages ?? []
+    ).filter(
+      (pin) => pin.messageId !== messageId,
     );
 
     updatePinnedMessages(nextPins);
 
     publishPinMessages(
-      nextPins.map((pin) => pin.messageId)
+      nextPins.map((pin) => pin.messageId),
     );
   };
-  const handlePinnedMessageClick = (messageId: string) => {
+
+  const handlePinnedMessageClick = (
+    messageId: string,
+  ) => {
     const element = document.getElementById(
-      `message-${messageId}`
+      `message-${messageId}`,
     );
 
     element?.scrollIntoView({
@@ -918,288 +1038,70 @@ export default function ChatPage() {
       block: "center",
     });
   };
+  //---------------------------------------------------------------------------
+
+
+  //============================================================================
+
+  // ---------------------------------------------------------------------------
+  // Start call using the global CallProvider.
+  // CallProvider owns the modal, streams, signaling and call state.
+  // ---------------------------------------------------------------------------
 
   const startCall = useCallback(
-    (callType: CallType) => {
-      if (!selected || selected.isGroup || !selected.username) return;
+    async (callType: "AUDIO" | "VIDEO") => {
+      if (!selected || selected.isGroup || !selected.username) {
+        return;
+      }
 
       if (!connected) {
         antdMessage.error("Not connected to server");
         return;
       }
 
-      if (activeCall || incomingCall) {
-        antdMessage.warning("You are already in a call");
-        return;
+      try {
+        await startGlobalCall(
+          String(selected.username),
+          callType,
+          selected.name,
+        );
+      } catch (error) {
+        console.error("Unable to start call:", error);
+
+        antdMessage.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to start call",
+        );
       }
-
-      const callId = crypto.randomUUID();
-      const receiverId = String(selected.username);
-
-      prepareOutgoingCall({
-        callId,
-        peerId: receiverId,
-        callType,
-      });
-
-      setActiveCall({
-        callId,
-        receiverId,
-        callType,
-        status: "RINGING",
-        callerName: selected.name,
-      });
-
-      callService.sendSignal({
-        callId,
-        receiverId,
-        signalType: "CALL_REQUEST",
-        callType,
-        data: {},
-      });
     },
-    [
-      selected,
-      connected,
-      activeCall,
-      incomingCall,
-      prepareOutgoingCall,
-    ]
+    [selected, connected, startGlobalCall],
   );
-  //-------------------Incoming Ringtne -----------------------------------
-  useEffect(() => {
-    if (!ringtoneRef.current) {
-      ringtoneRef.current = new Audio(
-        `${import.meta.env.BASE_URL}ringtone.mp3`
-      );
 
-      ringtoneRef.current.loop = true;
-      ringtoneRef.current.volume = 0.7;
-    }
-
-    const ringtone = ringtoneRef.current;
-
-    if (incomingCall) {
-      ringtone.currentTime = 0;
-
-      void ringtone.play().catch((error) => {
-        console.warn("Ringtone playback was blocked:", error);
-      });
-    } else {
-      ringtone.pause();
-      ringtone.currentTime = 0;
-    }
-
-    return () => {
-      ringtone.pause();
-      ringtone.currentTime = 0;
-    };
-  }, [incomingCall]);
-  //------------------Phone tring tring Sound ---------------------------------
-  useEffect(() => {
-    if (!activeCall || activeCall.status !== "RINGING") {
-      return;
-    }
-
-    const ringback = new Audio(
-      `${import.meta.env.BASE_URL}RingBack.mp3`
-    );
-
-    ringback.loop = true;
-    ringback.volume = 0.7;
-
-    ringback.play().catch((error) => {
-      console.warn("Unable to play ringback:", error);
-    });
-
-    return () => {
-      ringback.pause();
-      ringback.currentTime = 0;
-    };
-  }, [activeCall?.callId, activeCall?.status]);
-  //--------------Timing ------------------------------------------------------
-  useEffect(() => {
-    setCallDuration(0);
-
-    if (!activeCall || activeCall.status !== "ACCEPTED") {
-      return;
-    }
-
-    const startedAt = Date.now();
-
-    const updateDuration = () => {
-      setCallDuration(
-        Math.floor((Date.now() - startedAt) / 1000)
-      );
-    };
-
-    updateDuration();
-
-    const interval = window.setInterval(updateDuration, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [activeCall?.callId, activeCall?.status]);
-  //---------------------History for Chat--------------------------------------
-  const saveCallHistory = async (
-    call: any,
-    duration: number,
-    status: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED",
-    mine = true
-  ) => {
-    if (!userId || !selected?.id) {
-      console.error("Cannot save call history:", {
-        userId,
-        conversationId: selected?.id,
-      });
-      return;
-    }
-
-    const conversationId = String(selected.id);
-    const peerId = call.receiverId ?? call.callerId;
-
-    const message: LocalChatMessage = {
-      id: crypto.randomUUID(),
-      userId, // Use account ID, not email
-      conversationId,
-      senderId: mine ? userEmail : peerId,
-      receiverId: mine ? peerId : userEmail,
-      text: "",
-      mine,
-      messageType: "CALL",
-      callType: call.callType,
-      callStatus: status,
-      duration,
-      createdAt: Date.now(),
-    };
-
-    try {
-      const result = await localChatService.saveMessages(
-        userId,
-        [message]
-      );
-
-      console.log("SQLite call history saved:", result);
-
-      const savedMessages = await localChatService.getMessages(
-        userId,
-        conversationId
-      );
-
-      console.log(
-        "Saved call history verification:",
-        savedMessages.filter((item) => item.id === message.id)
-      );
-
-      setMessagesByConversation((previous) => ({
-        ...previous,
-        [conversationId]: [
-          ...(previous[conversationId] || []),
-          message as ChatMessage,
-        ],
-      }));
-    } catch (error) {
-      console.error("Failed to save call history:", error);
-    }
-  };
-  const formatCallDuration = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const remainingSeconds = seconds % 60;
-
-    const pad = (value: number) => String(value).padStart(2, "0");
-
-    return hours > 0
-      ? `${pad(hours)}:${pad(minutes)}:${pad(remainingSeconds)}`
-      : `${pad(minutes)}:${pad(remainingSeconds)}`;
-  };
-
-  //---------------------------------------------------------------------------
-
-  const acceptIncomingCall = useCallback(async () => {
-    if (!incomingCall) return;
-
-    const { callId, callerId, callType } = incomingCall;
-
-    try {
-      await acceptIncomingMedia({
-        callId,
-        peerId: callerId,
-        callType,
-      });
-
-      setActiveCall({
-        callId,
-        receiverId: callerId,
-        callType,
-        status: "ACCEPTED",
-        callerName: callerId,
-      });
-
-      setIncomingCall(null);
-    } catch (error) {
-      antdMessage.error(
-        error instanceof Error
-          ? error.message
-          : "Please allow microphone/camera permission."
-      );
-    }
-  }, [incomingCall, acceptIncomingMedia]);
-
-
-  const rejectIncomingCall = useCallback(() => {
-    if (!incomingCall) return;
-    saveCallHistory(incomingCall, 0, "REJECTED", false);
-    callService.sendSignal({
-      callId: incomingCall.callId,
-      receiverId: incomingCall.callerId,
-      signalType: "CALL_REJECT",
-      callType: incomingCall.callType,
-      data: {},
-    });
-
-    setIncomingCall(null);
-  }, [incomingCall]);
-
-  const endActiveCall = useCallback(() => {
-    if (!activeCall) return;
-
-    saveCallHistory(activeCall, callDuration, "COMPLETED");
-
-    callService.sendSignal({
-      callId: activeCall.callId,
-      receiverId: activeCall.receiverId,
-      signalType: "CALL_END",
-      callType: activeCall.callType,
-      data: {},
-    });
-
-    cleanupWebRTC();
-    setActiveCall(null);
-  }, [activeCall, callDuration, saveCallHistory, cleanupWebRTC]);
-
-
+  // ---------------------------------------------------------------------------
+  // Reply state
+  // ---------------------------------------------------------------------------
 
   useEffect(() => {
     setReplyingTo(null);
   }, [selected?.id]);
 
-  useEffect(() => {
-    return () => {
-      cleanupWebRTC();
-    };
-  }, [cleanupWebRTC]);
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
 
   return (
     <div className="app-shell">
       <Layout
-        className={`chat-layout ${mobileView === "chat"
-          ? "show-chat"
-          : "show-sidebar"
-          }`}
+        className={`chat-layout ${
+          mobileView === "chat"
+            ? "show-chat"
+            : "show-sidebar"
+        }`}
       >
         {/* Sidebar */}
         <Sider
-          width={290}
+          width={350}
           className="chat-sidebar"
           breakpoint="md"
           collapsedWidth={0}
@@ -1222,7 +1124,8 @@ export default function ChatPage() {
             onDelete={handleDeleteConversation}
             onArchive={(id: string) => {
               const conversation = conversations.find(
-                (item) => String(item.id) === String(id)
+                (item) =>
+                  String(item.id) === String(id),
               );
 
               if (conversation) {
@@ -1264,9 +1167,10 @@ export default function ChatPage() {
                     setDetailsOpen(true);
                   }
                 }}
-                onAudioCall={() => startCall("AUDIO")}
-                onVideoCall={() => startCall("VIDEO")}
+                onAudioCall={() => void startCall("AUDIO")}
+                onVideoCall={() => void startCall("VIDEO")}
               />
+
               {pinnedMessages.length > 0 && (
                 <div className="pinned-messages-bar">
                   <div className="pinned-messages-icon">
@@ -1276,7 +1180,8 @@ export default function ChatPage() {
                   <div className="pinned-messages-list">
                     {pinnedMessages.map((pin, index) => {
                       const pinnedMessage = messages.find(
-                        (message) => String(message.id) === pin.messageId
+                        (message) =>
+                          String(message.id) === pin.messageId,
                       );
 
                       return (
@@ -1285,7 +1190,9 @@ export default function ChatPage() {
                           className="pinned-message-item"
                           key={pin.messageId}
                           onClick={() =>
-                            handlePinnedMessageClick(pin.messageId)
+                            handlePinnedMessageClick(
+                              pin.messageId,
+                            )
                           }
                         >
                           <span className="pinned-message-number">
@@ -1325,19 +1232,31 @@ export default function ChatPage() {
                     onDeleteMessageEveryOne={handleDeleteMessage}
                     noMessagesText={sys.sys.chat.noMessages}
                     selectedMessageIds={selectedMessageIds}
-                    onToggleMessageSelection={handleToggleMessageSelection}
+                    onToggleMessageSelection={
+                      handleToggleMessageSelection
+                    }
                     onRetryAttachment={handleRetryAttachment}
                     onReplyMessage={setReplyingTo}
-                    onCopyMessages={handleCopySelectedMessages}
-                    onForwardMessages={handleForwardSelectedMessages}
-                    onDeleteMessages={handleDeleteSelectedMessages}
+                    onCopyMessages={
+                      handleCopySelectedMessages
+                    }
+                    onForwardMessages={
+                      handleForwardSelectedMessages
+                    }
+                    onDeleteMessages={
+                      handleDeleteSelectedMessages
+                    }
                     pinnedMessageIds={pinnedMessageIds}
                     onPinMessage={handlePinMessage}
                     onUnpinMessage={handleUnpinMessage}
                     loadOlderMessages={loadOlderMessages}
                     hasMoreMessages={hasMoreMessages}
-                    loadingInitialMessages={loadingInitialMessages}
-                    loadingOlderMessages={loadingOlderMessages}
+                    loadingInitialMessages={
+                      loadingInitialMessages
+                    }
+                    loadingOlderMessages={
+                      loadingOlderMessages
+                    }
                     onViewOnceOpened={publishViewOnceOpened}
                   />
                 </div>
@@ -1385,7 +1304,9 @@ export default function ChatPage() {
                 onAttachmentsChange={setAttachments}
                 onEmojiClick={handleEmojiClick}
                 onToggleEmoji={() =>
-                  setShowEmojiPicker((current) => !current)
+                  setShowEmojiPicker(
+                    (current) => !current,
+                  )
                 }
                 onSend={() => void sendMessage()}
                 placeholder={sys.sys.chat.messagePlaceholder}
@@ -1419,14 +1340,18 @@ export default function ChatPage() {
                     name: contact.name,
                     email: contact.subtitle,
                   }))}
-                  onClose={() =>
-                    setGroupInfoOpen(false)
-                  }
+                  onClose={() => setGroupInfoOpen(false)}
                   onClearChat={handleClearGroupChat}
                   onLeaveGroup={handleLeaveGroup}
-                  onGroupWallpaperChange={handleWallpaperChange}
-                  onChangeGroupImage={handleChangeGroupImage}
-                  onGroupDetailsUpdated={handleGroupDetailsUpdated}
+                  onGroupWallpaperChange={
+                    handleWallpaperChange
+                  }
+                  onChangeGroupImage={
+                    handleChangeGroupImage
+                  }
+                  onGroupDetailsUpdated={
+                    handleGroupDetailsUpdated
+                  }
                 />
               )}
             </>
@@ -1435,7 +1360,7 @@ export default function ChatPage() {
           )}
         </Content>
 
-        {/* New chat modal - kept unchanged */}
+        {/* New chat modal */}
         <NewChatModal
           open={newChatVisible}
           onClose={() => setNewChatVisible(false)}
@@ -1445,22 +1370,9 @@ export default function ChatPage() {
       </Layout>
 
       {deletionModal}
-      <CallingModal
-        activeCall={activeCall}
-        incomingCall={incomingCall}
-        localStream={localStream}
-        remoteStream={remoteStream}
-        mediaError={mediaError}
-        isMuted={isMuted}
-        isCameraOff={isCameraOff}
-        callDuration={callDuration}
-        formatCallDuration={formatCallDuration}
-        onToggleMute={toggleMute}
-        onToggleCamera={toggleCamera}
-        onEndCall={endActiveCall}
-        onAcceptCall={() => void acceptIncomingCall()}
-        onRejectCall={rejectIncomingCall}
-      />
+
+      {/* CallingModal is rendered globally inside CallProvider.
+          Do not render another CallingModal here. */}
     </div>
   );
 }

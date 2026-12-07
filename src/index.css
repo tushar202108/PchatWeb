@@ -495,7 +495,7 @@ select,
   align-items: center;
   gap: 6px;
   margin-top: 12px;
-  overflow-x: auto;
+  overflow-x: scroll;
   scrollbar-width: none;
 }
 
@@ -3053,9 +3053,9 @@ select,
 
 .chat-sidebar-inner {
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   scrollbar-gutter: stable; /* optional: avoids layout jump when scrollbar appears */
-
+  min-width: 100%;
   /* Firefox: subtle, nearly transparent thumb */
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--text-primary, #ffffff) 14%, transparent) transparent;

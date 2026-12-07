@@ -6,7 +6,7 @@ import {
 } from "fabric";
 
 import type { WhiteboardTool } from "../../types/whiteboard.types";
-
+import type { IMessage } from "@stomp/stompjs";
 import "./whiteboard.css";
 
 interface WhiteboardCanvasProps {

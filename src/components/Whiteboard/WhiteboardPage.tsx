@@ -29,16 +29,17 @@ import {
 import { useParams, useLocation } from "react-router-dom";
 import { jsPDF } from "jspdf";
 import { useNavigate } from "react-router-dom";
-
+import { useWebSocket } from "../../context/WebSocketContext";
 import WhiteboardCanvas from "./WhiteboardCanvas";
 import WhiteboardToolbar from "./WhiteboardToolbar";
 import WhiteboardSidebar from "./WhiteboardSidebar";
-
 import type {
   WhiteboardTool,
   WhiteboardShape,
+  WhiteboardActivity,
 } from "../../types/whiteboard.types";
 import "./whiteboard.css";
+import { useAuth } from "../../context/authContext";
 
 // const STORAGE_KEY = "pchat_whiteboard_default";
 
@@ -58,20 +59,19 @@ const WhiteboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { boardId } = useParams<{ boardId: string }>();
   const location = useLocation();
-   const workspaceRef = useRef<HTMLElement | null>(null);
+  const workspaceRef = useRef<HTMLElement | null>(null);
   const groupId = location.state?.groupId;
   const groupName = location.state?.groupName;
-
   const STORAGE_KEY = boardId
     ? `pchat_whiteboard_${boardId}`
     : null;
-
   const [boardTitle, setBoardTitle] = useState(
     groupName ? `${groupName} Whiteboard` : "Untitled Board"
   );
-
+  const { user } = useAuth();
+  const userId = user?.id;
   const [editingTitle, setEditingTitle] = useState(false);
-
+  const { connected, subscribe, publish } = useWebSocket();
   const [tool, setTool] = useState<WhiteboardTool>("select");
   const [color, setColor] = useState("#111827");
   const [strokeWidth, setStrokeWidth] = useState(3);
@@ -120,7 +120,11 @@ const WhiteboardPage: React.FC = () => {
 
   const pagesRef = useRef(pages);
   const activePageIdRef = useRef(activePageId);
+  const applyingRemoteUpdateRef = useRef<Set<string>>(new Set());
 
+  const pendingRemoteUpdatesRef = useRef<
+    Map<string, WhiteboardActivity>
+  >(new Map());
   const historyRef = useRef<Map<string, string[]>>(new Map());
   const historyIndexRef = useRef<Map<string, number>>(new Map());
 
@@ -208,7 +212,7 @@ const WhiteboardPage: React.FC = () => {
     if (restoringRef.current) return;
 
     const snapshot = JSON.stringify(instance.toJSON());
-   
+
     const history = historyRef.current.get(pageId) ?? [];
     const currentIndex = historyIndexRef.current.get(pageId) ?? -1;
 
@@ -223,6 +227,95 @@ const WhiteboardPage: React.FC = () => {
     historyRef.current.set(pageId, limitedHistory);
     historyIndexRef.current.set(pageId, limitedHistory.length - 1);
   }, []);
+
+  const applyRemoteCanvasUpdate = useCallback(
+    async (payload: WhiteboardActivity) => {
+      if (payload.activityType !== "CANVAS_UPDATED") return;
+
+      if (payload.boardId !== boardId) return;
+
+      if (payload.groupId !== groupId) return;
+
+      if (!payload.pageId || !payload.canvas) {
+        console.warn("Invalid whiteboard update:", payload);
+        return;
+      }
+
+      const targetCanvas = canvasRefs.current.get(payload.pageId);
+
+      // The page may not have finished initializing yet.
+      if (!targetCanvas) {
+        pendingRemoteUpdatesRef.current.set(
+          payload.pageId,
+          payload,
+        );
+
+        console.log(
+          "Whiteboard update queued until canvas is ready:",
+          payload.pageId,
+        );
+
+        return;
+      }
+
+      try {
+        applyingRemoteUpdateRef.current.add(payload.pageId);
+
+        await targetCanvas.loadFromJSON(payload.canvas);
+
+        targetCanvas.requestRenderAll();
+
+        // Save remote changes in local history.
+        saveSnapshot(payload.pageId, targetCanvas);
+
+        scheduleSave();
+
+        if (activePageIdRef.current === payload.pageId) {
+          setObjectCount(targetCanvas.getObjects().length);
+          setCanvas(targetCanvas);
+        }
+
+        console.log("Remote whiteboard update applied:", {
+          boardId: payload.boardId,
+          groupId: payload.groupId,
+          pageId: payload.pageId,
+          objects: targetCanvas.getObjects().length,
+        });
+      } catch (error) {
+        console.error("Failed to apply remote whiteboard update:", error);
+      } finally {
+        applyingRemoteUpdateRef.current.delete(payload.pageId);
+      }
+    },
+    [boardId, groupId, saveSnapshot, scheduleSave],
+  );
+  const sendWhiteboardActivity = useCallback(
+    (pageId: string, instance: Canvas) => {
+      if (!connected || !boardId || !groupId) {
+        console.warn("Whiteboard WebSocket not ready", {
+          connected,
+          boardId,
+          groupId, userId,
+        });
+        return;
+      }
+
+      const payload = {
+        userId,
+        groupId,
+        boardId,
+        pageId,
+        activityType: "CANVAS_UPDATED",
+        canvas: instance.toJSON(),
+        timestamp: new Date().toISOString(),
+      };
+
+      console.log("Sending whiteboard activity:", payload);
+
+      publish("/app/queue/groupWhiteBoard_activity", payload);
+    },
+    [connected, boardId, groupId, publish]
+  );
 
   const handleCanvasReady = useCallback(
     (pageId: string, instance: Canvas) => {
@@ -239,20 +332,34 @@ const WhiteboardPage: React.FC = () => {
       historyIndexRef.current.set(pageId, 0);
 
       const handleChange = () => {
+        // Do not broadcast changes received from another user.
+        if (applyingRemoteUpdateRef.current.has(pageId)) {
+          return;
+        }
+
         if (activePageIdRef.current === pageId) {
           setObjectCount(instance.getObjects().length);
         }
 
         saveSnapshot(pageId, instance);
         scheduleSave();
+        sendWhiteboardActivity(pageId, instance);
       };
+      const pendingUpdate =
+        pendingRemoteUpdatesRef.current.get(pageId);
+
+      if (pendingUpdate) {
+        pendingRemoteUpdatesRef.current.delete(pageId);
+
+        void applyRemoteCanvasUpdate(pendingUpdate);
+      }
 
       instance.on("object:added", handleChange);
       instance.on("object:modified", handleChange);
       instance.on("object:removed", handleChange);
-      instance.on("path:created", handleChange);
+      // instance.on("path:created", handleChange);
     },
-    [saveSnapshot, scheduleSave]
+    [saveSnapshot, scheduleSave, sendWhiteboardActivity,applyRemoteCanvasUpdate]
   );
 
   const handleCanvasDispose = useCallback((pageId: string) => {
@@ -275,27 +382,27 @@ const WhiteboardPage: React.FC = () => {
 
 
   const addPage = () => {
-  const newPage = createPage(pagesRef.current.length + 1);
+    const newPage = createPage(pagesRef.current.length + 1);
 
-  setPages((previous) => [...previous, newPage]);
-  setActivePageId(newPage.id);
+    setPages((previous) => [...previous, newPage]);
+    setActivePageId(newPage.id);
 
-  requestAnimationFrame(() => {
-    const workspace = workspaceRef.current;
-    const targetPage = pageRefs.current.get(newPage.id);
+    requestAnimationFrame(() => {
+      const workspace = workspaceRef.current;
+      const targetPage = pageRefs.current.get(newPage.id);
 
-    if (workspace && targetPage) {
-      const targetTop =
-        targetPage.offsetTop -
-        Math.max(0, (workspace.clientHeight - targetPage.clientHeight) / 2);
+      if (workspace && targetPage) {
+        const targetTop =
+          targetPage.offsetTop -
+          Math.max(0, (workspace.clientHeight - targetPage.clientHeight) / 2);
 
-      workspace.scrollTo({
-        top: Math.max(0, targetTop),
-        behavior: "smooth",
-      });
-    }
-  });
-};
+        workspace.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: "smooth",
+        });
+      }
+    });
+  };
 
 
   const deletePage = async (pageId: string) => {
@@ -616,15 +723,21 @@ const WhiteboardPage: React.FC = () => {
     }
   }, [STORAGE_KEY]);
   return (
-    <div className="whiteboard-page" style={{ width: "100%"}}>
+    <div className="whiteboard-page" style={{ width: "100%" }}>
       <header className="whiteboard-header">
         <div className="whiteboard-header-left">
           <Button
             type="text"
             icon={<ArrowLeft size={19} />}
-            onClick={() => navigate("/chat")}
+            onClick={() =>
+              navigate("/chat", {
+                replace: true,
+                state: {
+                  restoreConversation: true,
+                },
+              })
+            }
           />
-
           <div className="whiteboard-title-area">
             {editingTitle ? (
               <Input

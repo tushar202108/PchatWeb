@@ -351,4 +351,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 32,
+    title: "V-0.2.1",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "WhiteBoard WebSocket Implemented",
+      },
+    ],
+  },
 ];
