@@ -25,10 +25,18 @@ export interface ChatMessage {
   callType?: "AUDIO" | "VIDEO";
   callStatus?: "COMPLETED" | "MISSED" | "REJECTED" | "CANCELLED";
   duration?: number;
+  scheduledAt?: number;
+  scheduleStatus?:
+  | "SCHEDULED"
+  | "SENDING"
+  | "SENT"
+  | "FAILED"
+  | "CANCELLED";
+  isScheduled?: boolean;
 }
 export interface Conversation {
   id: string;
-  boardId?:string;
+  boardId?: string;
   name: string;
   lastMessage: string;
   unread?: number;

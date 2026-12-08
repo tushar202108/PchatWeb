@@ -22,6 +22,7 @@ import {
   CopyOutlined,
   RotateRightOutlined,
   RotateLeftOutlined,
+  ClockCircleOutlined,
 } from "@ant-design/icons";
 // import type { AttachmentItem } from "../../types/attachment.types";
 import Title from "antd/es/typography/Title";
@@ -69,7 +70,7 @@ export default function MessageList({
     item: ChatCelebrationItem;
     key: number;
   } | null>(null);
-
+  const [currentTime, setCurrentTime] = useState(Date.now());
   const seenMessageIdsRef = useRef<Set<string>>(new Set());
   const initializedMessageScanRef = useRef(false);
   const celebrationCounterRef = useRef(0);
@@ -125,6 +126,16 @@ export default function MessageList({
       }
     });
   }, [messages, loadingInitialMessages]);
+
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
 
   // Remove the celebration after 1.5 seconds.
   useEffect(() => {
@@ -272,7 +283,26 @@ export default function MessageList({
     wasAtBottomRef.current = true;
     setShowLatestButton(false);
   };
+  const formatCountdown = (scheduledAt: number) => {
+    const remaining = Math.max(
+      0,
+      Math.floor((scheduledAt - currentTime) / 1000)
+    );
 
+    const hours = Math.floor(remaining / 3600);
+    const minutes = Math.floor((remaining % 3600) / 60);
+    const seconds = remaining % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds}s remaining`;
+    }
+
+    if (minutes > 0) {
+      return `${minutes}m ${seconds}s remaining`;
+    }
+
+    return `${seconds}s remaining`;
+  };
   return (
     <div
       className={`message-list ${wallpaperUrl ? "has-wallpaper" : ""}`}
@@ -416,6 +446,13 @@ export default function MessageList({
             String(message.id)
           );
           const isPinned = pinnedMessageIds.includes(String(message.id));
+          const scheduleStatus = (message as any).scheduleStatus;
+          const scheduledAt = Number((message as any).scheduledAt);
+
+          const isScheduledPending =
+            (message as any).isScheduled === true &&
+            scheduleStatus === "SCHEDULED" &&
+            Number.isFinite(scheduledAt);
           const messageUrls = getMessageUrls(message.text ?? "");
           const scrollToMessage = (messageId: string) => {
             const target = document.getElementById(`message-${messageId}`);
@@ -774,7 +811,7 @@ export default function MessageList({
                   }
 
                   {/* MESSAGE TIME AND DELIVERY STATUS */}
-                  <div className="message-meta">
+                  {/* <div className="message-meta">
                     {messageDate && (
                       <span className="message-time">
                         {getTimeLabel(messageDate)}
@@ -800,7 +837,77 @@ export default function MessageList({
                             : "✓✓"}
                         </span>
                       )}
+                  </div> */}
+
+                  {/* MESSAGE TIME AND DELIVERY STATUS */}
+                  <div className="message-meta">
+
+                    {isScheduledPending ? (
+                      <span
+                        className="scheduled-message-status"
+                        title={`Scheduled for ${new Date(scheduledAt).toLocaleString()}`}
+                      >
+                        <ClockCircleOutlined />
+
+                        <span>
+                          {formatCountdown(scheduledAt)}
+                        </span>
+
+                        <span className="scheduled-message-time">
+                          {new Date(scheduledAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </span>
+                    ) : scheduleStatus === "SENDING" ? (
+                      <span className="scheduled-message-status">
+                        <ClockCircleOutlined />
+                        Sending...
+                      </span>
+                    ) : scheduleStatus === "FAILED" ? (
+                      <span className="scheduled-message-failed">
+                        <ExclamationCircleFilled />
+                        Failed
+                      </span>
+                    ) : scheduleStatus === "CANCELLED" ? (
+                      <span className="scheduled-message-failed">
+                        Cancelled
+                      </span>
+                    ) : (
+                      <>
+                        {messageDate && (
+                          <span className="message-time">
+                            {getTimeLabel(messageDate)}
+                          </span>
+                        )}
+
+                        {message.mine &&
+                          !message.deleted &&
+                          !message.deletedForEveryone &&
+                          !hasPendingAttachments && (
+                            <span
+                              className={`message-ticks ${message.status ?? "sent"}`}
+                              title={
+                                message.status === "read"
+                                  ? "Read"
+                                  : message.status === "delivered"
+                                    ? "Delivered"
+                                    : "Sent"
+                              }
+                            >
+                              {message.status === "sent" || !message.status
+                                ? "✓"
+                                : "✓✓"}
+                            </span>
+                          )}
+                      </>
+                    )}
+
                   </div>
+
+
+
                 </div>
               </Dropdown>
             </Fragment>

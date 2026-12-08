@@ -10,7 +10,7 @@ import {
 import { Layout, Modal, message as antdMessage } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { EmojiClickData } from "emoji-picker-react";
-
+import { useScheduledMessages } from "../hooks/useScheduledMessages";
 import { useAuth } from "../context/authContext";
 import { useWebSocket } from "../context/WebSocketContext";
 import { useCall } from "../context/CallProvider";
@@ -126,6 +126,18 @@ export default function ChatPage() {
     selectedMessages,
   } = useChatState();
 
+
+  //---------------------Chat Scheduler ----------------------------------------
+  const { scheduleMessage } = useScheduledMessages({
+  userId,
+  userEmail,
+  selected,
+  connected,
+  messagesByConversation,
+  setMessagesByConversation,
+  setConversations,
+  publish,
+});
   // ---------------------------------------------------------------------------
   // Chat data
   // ---------------------------------------------------------------------------
@@ -477,22 +489,22 @@ export default function ChatPage() {
 
       const updatedMessages = deletedForEveryone
         ? currentMessages.map((message) =>
-            String(message.id) === String(messageId)
-              ? {
-                  ...message,
-                  text: "",
-                  attachments: [],
-                  replyTo: undefined,
-                  deleted: true,
-                  deletedForEveryone: true,
-                  deletedAt: Date.now(),
-                }
-              : message,
-          )
+          String(message.id) === String(messageId)
+            ? {
+              ...message,
+              text: "",
+              attachments: [],
+              replyTo: undefined,
+              deleted: true,
+              deletedForEveryone: true,
+              deletedAt: Date.now(),
+            }
+            : message,
+        )
         : currentMessages.filter(
-            (message) =>
-              String(message.id) !== String(messageId),
-          );
+          (message) =>
+            String(message.id) !== String(messageId),
+        );
 
       setMessagesByConversation((current) => ({
         ...current,
@@ -503,20 +515,20 @@ export default function ChatPage() {
         current.map((conversation) =>
           conversation.id === conversationId
             ? {
-                ...conversation,
-                lastMessage:
-                  updatedMessages.length > 0
-                    ? (
-                        updatedMessages[
-                          updatedMessages.length - 1
-                        ].deleted
-                          ? "This message was deleted"
-                          : updatedMessages[
-                              updatedMessages.length - 1
-                            ].text
-                      ) || ""
-                    : "",
-              }
+              ...conversation,
+              lastMessage:
+                updatedMessages.length > 0
+                  ? (
+                    updatedMessages[
+                      updatedMessages.length - 1
+                    ].deleted
+                      ? "This message was deleted"
+                      : updatedMessages[
+                        updatedMessages.length - 1
+                      ].text
+                  ) || ""
+                  : "",
+            }
             : conversation,
         ),
       );
@@ -547,10 +559,10 @@ export default function ChatPage() {
       current.map((conversation) =>
         conversation.id === groupId
           ? {
-              ...conversation,
-              lastMessage: "",
-              unread: 0,
-            }
+            ...conversation,
+            lastMessage: "",
+            unread: 0,
+          }
           : conversation,
       ),
     );
@@ -790,14 +802,14 @@ export default function ChatPage() {
             current.map((conversation) =>
               conversation.id === conversationId
                 ? {
-                    ...conversation,
-                    lastMessage:
-                      remainingMessages.length > 0
-                        ? remainingMessages[
-                            remainingMessages.length - 1
-                          ].text
-                        : "",
-                  }
+                  ...conversation,
+                  lastMessage:
+                    remainingMessages.length > 0
+                      ? remainingMessages[
+                        remainingMessages.length - 1
+                      ].text
+                      : "",
+                }
                 : conversation,
             ),
           );
@@ -858,9 +870,9 @@ export default function ChatPage() {
         prev.map((conversation) =>
           conversation.id === conversationId
             ? {
-                ...conversation,
-                ...updatedDetails,
-              }
+              ...conversation,
+              ...updatedDetails,
+            }
             : conversation,
         ),
       );
@@ -868,9 +880,9 @@ export default function ChatPage() {
       setSelected((prev) =>
         prev?.id === conversationId
           ? {
-              ...prev,
-              ...updatedDetails,
-            }
+            ...prev,
+            ...updatedDetails,
+          }
           : prev,
       );
     },
@@ -879,11 +891,11 @@ export default function ChatPage() {
 
   const isSelectedGroup = Boolean(
     selected &&
-      (
-        selected.isGroup ||
-        selected.groupId ||
-        !selected.username
-      ),
+    (
+      selected.isGroup ||
+      selected.groupId ||
+      !selected.username
+    ),
   );
 
   // ---------------------------------------------------------------------------
@@ -948,9 +960,9 @@ export default function ChatPage() {
       previous.map((conversation) =>
         conversation.id === conversationId
           ? {
-              ...conversation,
-              pinnedMessages: nextPins,
-            }
+            ...conversation,
+            pinnedMessages: nextPins,
+          }
           : conversation,
       ),
     );
@@ -958,9 +970,9 @@ export default function ChatPage() {
     setSelected((previous) =>
       previous?.id === conversationId
         ? {
-            ...previous,
-            pinnedMessages: nextPins,
-          }
+          ...previous,
+          pinnedMessages: nextPins,
+        }
         : previous,
     );
   };
@@ -1093,11 +1105,10 @@ export default function ChatPage() {
   return (
     <div className="app-shell">
       <Layout
-        className={`chat-layout ${
-          mobileView === "chat"
+        className={`chat-layout ${mobileView === "chat"
             ? "show-chat"
             : "show-sidebar"
-        }`}
+          }`}
       >
         {/* Sidebar */}
         <Sider
@@ -1313,6 +1324,9 @@ export default function ChatPage() {
                 sendLabel={sys.sys.chat.send}
                 viewOnce={viewOnce}
                 onViewOnceChange={setViewOnce}
+                onSchedule={async(scheduledAt) =>
+                 await  scheduleMessage(draft, scheduledAt)
+                }
               />
 
               {/* Individual conversation details */}

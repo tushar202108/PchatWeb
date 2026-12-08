@@ -3,7 +3,7 @@ const {
   app,
   BrowserWindow,
   ipcMain,
-  Menu,session ,
+  Menu, session,
   dialog, nativeImage,
 } = require("electron");
 const path = require("path");
@@ -299,28 +299,28 @@ function registerIpcHandlers() {
     }
   );
 
-// GET PAGINATED MESSAGES FOR ONE CONVERSATION
-ipcMain.handle(
-  "chat:get-messages-page",
-  async (_event, userId, conversationId, pageSize = 10, before = null) => {
-    const uid = String(userId);
-    const cid = String(conversationId);
+  // GET PAGINATED MESSAGES FOR ONE CONVERSATION
+  ipcMain.handle(
+    "chat:get-messages-page",
+    async (_event, userId, conversationId, pageSize = 10, before = null) => {
+      const uid = String(userId);
+      const cid = String(conversationId);
 
-    const limit = Math.max(
-      1,
-      Math.min(Number(pageSize) || 10, 100)
-    );
+      const limit = Math.max(
+        1,
+        Math.min(Number(pageSize) || 10, 100)
+      );
 
-    let rows;
+      let rows;
 
-    const hasValidCursor =
-      before &&
-      Number.isFinite(Number(before.createdAt)) &&
-      typeof before.id === "string";
+      const hasValidCursor =
+        before &&
+        Number.isFinite(Number(before.createdAt)) &&
+        typeof before.id === "string";
 
-    if (hasValidCursor) {
-      rows = getRows(
-        `
+      if (hasValidCursor) {
+        rows = getRows(
+          `
           SELECT data
           FROM messages
           WHERE userId = ?
@@ -332,18 +332,18 @@ ipcMain.handle(
           ORDER BY createdAt DESC, id DESC
           LIMIT ?
         `,
-        [
-          uid,
-          cid,
-          Number(before.createdAt),
-          Number(before.createdAt),
-          before.id,
-          limit + 1,
-        ]
-      );
-    } else {
-      rows = getRows(
-        `
+          [
+            uid,
+            cid,
+            Number(before.createdAt),
+            Number(before.createdAt),
+            before.id,
+            limit + 1,
+          ]
+        );
+      } else {
+        rows = getRows(
+          `
           SELECT data
           FROM messages
           WHERE userId = ?
@@ -351,20 +351,20 @@ ipcMain.handle(
           ORDER BY createdAt DESC, id DESC
           LIMIT ?
         `,
-        [uid, cid, limit + 1]
-      );
+          [uid, cid, limit + 1]
+        );
+      }
+
+      const hasMore = rows.length > limit;
+      const pageRows = rows.slice(0, limit);
+      pageRows.reverse();
+
+      return {
+        messages: parseData(pageRows),
+        hasMore,
+      };
     }
-
-    const hasMore = rows.length > limit;
-    const pageRows = rows.slice(0, limit);
-    pageRows.reverse();
-
-    return {
-      messages: parseData(pageRows),
-      hasMore,
-    };
-  }
-);
+  );
 
   // GET ALL MESSAGES FOR A USER
   ipcMain.handle(
@@ -463,7 +463,7 @@ ipcMain.handle(
       return true;
     }
   );
-    // UPDATE SINGLE MESSAGE
+  // UPDATE SINGLE MESSAGE
   ipcMain.handle(
     "chat:update-message",
     async (_event, userId, conversationId, messageId, updates) => {
@@ -503,6 +503,9 @@ ipcMain.handle(
         "deleted",
         "deletedForEveryone",
         "deletedAt",
+        "scheduledAt",
+        "scheduleStatus",
+        "isScheduled",
       ];
 
       const safeUpdates = {};
@@ -547,96 +550,96 @@ ipcMain.handle(
     }
   );
   // CLEAR MESSAGES BUT KEEP CONVERSATION
-ipcMain.handle(
-  "chat:clear-messages",
-  async (_event, userId, conversationId) => {
-    const uid = String(userId);
-    const cid = String(conversationId);
+  ipcMain.handle(
+    "chat:clear-messages",
+    async (_event, userId, conversationId) => {
+      const uid = String(userId);
+      const cid = String(conversationId);
 
-    db.run("BEGIN TRANSACTION");
+      db.run("BEGIN TRANSACTION");
 
-    try {
-      db.run(
-        `
+      try {
+        db.run(
+          `
           DELETE FROM messages
           WHERE userId = ?
             AND conversationId = ?
         `,
-        [uid, cid]
+          [uid, cid]
+        );
+
+        db.run("COMMIT");
+      } catch (error) {
+        db.run("ROLLBACK");
+        throw error;
+      }
+
+      // Remove this user's local attachment files for this conversation.
+      const attachmentFolder = path.join(
+        attachmentRoot,
+        safeFolderName(uid),
+        safeFolderName(cid)
       );
 
-      db.run("COMMIT");
-    } catch (error) {
-      db.run("ROLLBACK");
-      throw error;
+      await fs.promises.rm(attachmentFolder, {
+        recursive: true,
+        force: true,
+      });
+
+      await persistDatabase();
+
+      return true;
     }
-
-    // Remove this user's local attachment files for this conversation.
-    const attachmentFolder = path.join(
-      attachmentRoot,
-      safeFolderName(uid),
-      safeFolderName(cid)
-    );
-
-    await fs.promises.rm(attachmentFolder, {
-      recursive: true,
-      force: true,
-    });
-
-    await persistDatabase();
-
-    return true;
-  }
-);
+  );
 }
 
 // --------------------------------------------------
 // CREATE ELECTRON WINDOW
 // --------------------------------------------------
 if (process.platform === "win32") {
-    app.setAppUserModelId("com.pchats.desktop");
+  app.setAppUserModelId("com.pchats.desktop");
 }
 app.setName("pChats");
 function createWindow() {
   const preloadPath = path.join(__dirname, "preload.cjs");
-   const iconPath = path.resolve(
-  __dirname,
-  "../Assets/chatLogo.ico"
-);
-session.defaultSession.setPermissionRequestHandler(
-  (_webContents, permission, callback) => {
-    const allowedPermissions = [
-      "media",
-      "microphone",
-      "camera",
-    ];
+  const iconPath = path.resolve(
+    __dirname,
+    "../Assets/chatLogo.ico"
+  );
+  session.defaultSession.setPermissionRequestHandler(
+    (_webContents, permission, callback) => {
+      const allowedPermissions = [
+        "media",
+        "microphone",
+        "camera",
+      ];
 
-    callback(allowedPermissions.includes(permission));
+      callback(allowedPermissions.includes(permission));
+    }
+  );
+  const appIcon = nativeImage.createFromPath(iconPath);
+  mainWindow = new BrowserWindow({
+    width: 900,
+    height: 750,
+    minWidth: 500,
+    minHeight: 600,
+    frame: false,
+    icon: appIcon,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  if (!appIcon.isEmpty()) {
+    mainWindow.setIcon(appIcon);
   }
-);
-const appIcon = nativeImage.createFromPath(iconPath);
-mainWindow = new BrowserWindow({
-  width: 900,
-  height: 750,
-  minWidth: 500,
-  minHeight: 600,
-  frame: false,
-  icon: appIcon,
-  autoHideMenuBar: true,
-  webPreferences: {
-    preload: preloadPath,
-    contextIsolation: true,
-    nodeIntegration: false,
-  },
-});
-if (!appIcon.isEmpty()) {
-  mainWindow.setIcon(appIcon);
-}
-//  mainWindow.maximize();
+  //  mainWindow.maximize();
   if (app.isPackaged) {
     mainWindow.loadFile(
       path.join(__dirname, "../dist/index.html"),
-       mainWindow.webContents.openDevTools(),   // Temporary added
+      mainWindow.webContents.openDevTools(),   // Temporary added
     );
   } else {
     mainWindow.loadURL("http://127.0.0.1:5173");
@@ -814,22 +817,22 @@ ipcMain.handle("attachment:read", async (_event, storageKey) => {
   const buffer = await fs.promises.readFile(filePath);
   const extension = path.extname(filePath).toLowerCase();
 
-const mimeTypes = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".pdf": "application/pdf",
-  ".doc": "application/msword",
-  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ".xls": "application/vnd.ms-excel",
-  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ".txt": "text/plain",
-};
+  const mimeTypes = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".txt": "text/plain",
+  };
 
   const mimeType = mimeTypes[extension] || "application/octet-stream";
 
@@ -838,15 +841,15 @@ const mimeTypes = {
 
 const DEFAULT_WALLPAPER_DIR = app.isPackaged
   ? path.join(
-      process.resourcesPath,
-      "Wallpapers",
-      "Default Wallpaper"
-    )
+    process.resourcesPath,
+    "Wallpapers",
+    "Default Wallpaper"
+  )
   : path.join(
-      __dirname,
-      "Wallpapers",
-      "Default Wallpaper"
-    );
+    __dirname,
+    "Wallpapers",
+    "Default Wallpaper"
+  );
 
 const ALLOWED_WALLPAPER_EXTENSIONS = [
   ".jpg",
@@ -956,7 +959,7 @@ async function readWallpaperSettings() {
       all: typeof parsed.all === "string" ? parsed.all : "",
       conversations:
         parsed.conversations &&
-        typeof parsed.conversations === "object"
+          typeof parsed.conversations === "object"
           ? parsed.conversations
           : {},
     };
@@ -974,7 +977,7 @@ async function saveWallpaperSettings(settings) {
     all: typeof settings?.all === "string" ? settings.all : "",
     conversations:
       settings?.conversations &&
-      typeof settings.conversations === "object"
+        typeof settings.conversations === "object"
         ? settings.conversations
         : {},
   };

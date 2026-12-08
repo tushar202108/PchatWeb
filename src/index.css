@@ -3109,3 +3109,92 @@ select,
   background: #22c55e;
   border: 2px solid var(--bg-main);
 }
+.scheduled-message-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d6c4ff;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.scheduled-message-time {
+  opacity: 0.8;
+  margin-left: 3px;
+}
+
+.scheduled-message-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ff7875;
+  font-size: 10px;
+}
+/* Keep metadata inside the message bubble */
+.message-bubble .message-meta {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+
+  margin-top: 5px;
+  padding: 0;
+
+  gap: 5px;
+  min-height: 14px;
+}
+
+/* Scheduled countdown */
+.scheduled-message-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+
+  max-width: 100%;
+  white-space: nowrap;
+
+  color: #d6c4ff;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+}
+
+/* Clock icon */
+.scheduled-message-status .anticon {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* Scheduled delivery time */
+.scheduled-message-time {
+  color: #e5dafa;
+  font-size: 10px;
+  opacity: 0.85;
+  margin-left: 3px;
+  flex-shrink: 0;
+}
+
+/* Failed scheduled message */
+.scheduled-message-failed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+
+  color: #ff7875;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* Cancelled scheduled message */
+.scheduled-message-failed .anticon {
+  font-size: 11px;
+}
