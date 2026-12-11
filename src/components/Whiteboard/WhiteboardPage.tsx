@@ -24,7 +24,7 @@ import {
   Circle,
   Line,
   Triangle,
-  IText,
+  IText, util,
 } from "fabric";
 import { useParams, useLocation } from "react-router-dom";
 import { jsPDF } from "jspdf";
@@ -40,27 +40,18 @@ import type {
 } from "../../types/whiteboard.types";
 import "./whiteboard.css";
 import { useAuth } from "../../context/authContext";
+import { createPage, ensureObjectId, type BoardPage } from "./compressHelper";
 
 // const STORAGE_KEY = "pchat_whiteboard_default";
 
-interface BoardPage {
-  id: string;
-  title: string;
-  canvas: any | null;
-}
 
-const createPage = (number: number): BoardPage => ({
-  id: `page-${Date.now()}-${number}`,
-  title: `Page ${number}`,
-  canvas: null,
-});
 
 const WhiteboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { boardId } = useParams<{ boardId: string }>();
   const location = useLocation();
   const workspaceRef = useRef<HTMLElement | null>(null);
-  const groupId = location.state?.groupId;
+  // const groupId = location.state?.groupId;
   const groupName = location.state?.groupName;
   const STORAGE_KEY = boardId
     ? `pchat_whiteboard_${boardId}`
@@ -71,11 +62,11 @@ const WhiteboardPage: React.FC = () => {
   const { user } = useAuth();
   const userId = user?.id;
   const [editingTitle, setEditingTitle] = useState(false);
-  const { connected, subscribe, publish } = useWebSocket();
+  const { connected, publish, subscribe } = useWebSocket();
   const [tool, setTool] = useState<WhiteboardTool>("select");
   const [color, setColor] = useState("#111827");
   const [strokeWidth, setStrokeWidth] = useState(3);
-
+  // const sendVersionRef = useRef<Map<string, number>>(new Map());
   const [pages, setPages] = useState<BoardPage[]>(() => {
     if (!boardId) return [createPage(1)];
 
@@ -88,8 +79,9 @@ const WhiteboardPage: React.FC = () => {
         const saved = JSON.parse(raw);
 
         if (Array.isArray(saved.pages) && saved.pages.length) {
-          return saved.pages.map((page: BoardPage) => ({
+          return saved.pages.map((page: BoardPage, index: number) => ({
             ...page,
+            id: `page-${index + 1}`,
             canvas: page.canvas ?? null,
           }));
         }
@@ -108,6 +100,21 @@ const WhiteboardPage: React.FC = () => {
 
     return [createPage(1)];
   });
+  const groupId =
+    location.state?.groupId ??
+    (() => {
+      if (!STORAGE_KEY) return undefined;
+
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem(STORAGE_KEY) || "{}"
+        );
+
+        return saved.groupId;
+      } catch {
+        return undefined;
+      }
+    })();
 
   const [activePageId, setActivePageId] = useState("");
   const [canvas, setCanvas] = useState<Canvas | null>(null);
@@ -123,13 +130,20 @@ const WhiteboardPage: React.FC = () => {
   const applyingRemoteUpdateRef = useRef<Set<string>>(new Set());
 
   const pendingRemoteUpdatesRef = useRef<
-    Map<string, WhiteboardActivity>
+    Map<string, WhiteboardActivity[]>
   >(new Map());
   const historyRef = useRef<Map<string, string[]>>(new Map());
   const historyIndexRef = useRef<Map<string, number>>(new Map());
 
   const restoringRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectedRef = useRef(connected);
+  const publishRef = useRef(publish);
+
+  useEffect(() => {
+    connectedRef.current = connected;
+    publishRef.current = publish;
+  }, [connected, publish]);
 
   useEffect(() => {
     pagesRef.current = pages;
@@ -230,44 +244,87 @@ const WhiteboardPage: React.FC = () => {
 
   const applyRemoteCanvasUpdate = useCallback(
     async (payload: WhiteboardActivity) => {
-      if (payload.activityType !== "CANVAS_UPDATED") return;
-
       if (payload.boardId !== boardId) return;
 
-      if (payload.groupId !== groupId) return;
-
-      if (!payload.pageId || !payload.canvas) {
-        console.warn("Invalid whiteboard update:", payload);
-        return;
-      }
+      if (!payload.pageId) return;
 
       const targetCanvas = canvasRefs.current.get(payload.pageId);
 
-      // The page may not have finished initializing yet.
+      // Queue updates until the corresponding Fabric canvas is ready.
       if (!targetCanvas) {
+        const pending =
+          pendingRemoteUpdatesRef.current.get(payload.pageId) ?? [];
+
+        pending.push(payload);
+
         pendingRemoteUpdatesRef.current.set(
           payload.pageId,
-          payload,
+          pending,
         );
 
-        console.log(
-          "Whiteboard update queued until canvas is ready:",
-          payload.pageId,
-        );
-
+        console.log("Queued remote whiteboard update:", payload.pageId);
         return;
       }
 
       try {
         applyingRemoteUpdateRef.current.add(payload.pageId);
 
-        await targetCanvas.loadFromJSON(payload.canvas);
+        // Support older clients that still send the entire canvas.
+        if (payload.activityType === "CANVAS_UPDATED") {
+          if (!payload.canvas) return;
+
+          await targetCanvas.loadFromJSON(payload.canvas);
+        }
+
+        // Add a new object or replace an existing object.
+        else if (payload.activityType === "OBJECT_UPSERT") {
+          if (!payload.object || !payload.objectId) return;
+
+          const existingObject = targetCanvas
+            .getObjects()
+            .find(
+              (item: any) =>
+                item.whiteboardObjectId === payload.objectId,
+            );
+
+          if (existingObject) {
+            targetCanvas.remove(existingObject);
+          }
+
+          const enlivenedObjects = await util.enlivenObjects([
+            payload.object,
+          ]);
+
+          const remoteObject = enlivenedObjects[0] as any;
+
+          if (!remoteObject) return;
+
+          remoteObject.whiteboardObjectId = payload.objectId;
+
+          targetCanvas.add(remoteObject);
+        }
+
+        // Remove an object by its stable ID.
+        else if (payload.activityType === "OBJECT_REMOVED") {
+          if (!payload.objectId) return;
+
+          const existingObject = targetCanvas
+            .getObjects()
+            .find(
+              (item: any) =>
+                item.whiteboardObjectId === payload.objectId,
+            );
+
+          if (existingObject) {
+            targetCanvas.remove(existingObject);
+          }
+        } else {
+          return;
+        }
 
         targetCanvas.requestRenderAll();
 
-        // Save remote changes in local history.
         saveSnapshot(payload.pageId, targetCanvas);
-
         scheduleSave();
 
         if (activePageIdRef.current === payload.pageId) {
@@ -275,11 +332,11 @@ const WhiteboardPage: React.FC = () => {
           setCanvas(targetCanvas);
         }
 
-        console.log("Remote whiteboard update applied:", {
+        console.log("Remote whiteboard update rendered:", {
           boardId: payload.boardId,
-          groupId: payload.groupId,
           pageId: payload.pageId,
-          objects: targetCanvas.getObjects().length,
+          activityType: payload.activityType,
+          objectCount: targetCanvas.getObjects().length,
         });
       } catch (error) {
         console.error("Failed to apply remote whiteboard update:", error);
@@ -287,36 +344,144 @@ const WhiteboardPage: React.FC = () => {
         applyingRemoteUpdateRef.current.delete(payload.pageId);
       }
     },
-    [boardId, groupId, saveSnapshot, scheduleSave],
+    [boardId, saveSnapshot, scheduleSave],
   );
+
+  useEffect(() => {
+    if (!connected || !boardId) return;
+
+    console.log("Subscribing to group whiteboard updates:", boardId);
+
+    const unsubscribe = subscribe(
+      "/user/queue/group_whiteBoard",
+      (frame) => {
+        try {
+          const payload = JSON.parse(frame.body) as WhiteboardActivity;
+
+          if (payload.boardId !== boardId) return;
+          if (String(payload.userId) === String(userId)) {
+  console.log("Ignoring own whiteboard activity:", payload.objectId);
+  return;
+}
+
+          console.log("Received whiteboard activity:", payload);
+
+          void applyRemoteCanvasUpdate(payload);
+        } catch (error) {
+          console.error(
+            "Failed to parse whiteboard WebSocket message:",
+            error,
+          );
+        }
+      },
+    );
+
+    return unsubscribe;
+  }, [connected, boardId, subscribe, applyRemoteCanvasUpdate]);
+  // Listen for whiteboard updates from other group members.
+  // useEffect(() => {
+  //   if (!connected || !boardId) return;
+
+  //   console.log("Subscribing to group whiteboard updates:", {
+  //     boardId,
+  //     groupId,
+  //   });
+
+  //   const unsubscribe = subscribe(
+  //     "/user/queue/group_whiteBoard",
+  //     (stompMessage) => {
+  //       try {
+  //         const activity: WhiteboardActivity = JSON.parse(
+  //           stompMessage.body
+  //         );
+
+  //         console.log("Received whiteboard activity:", {
+  //           activityType: activity.activityType,
+  //           receivedBoardId: activity.boardId,
+  //           currentBoardId: boardId,
+  //           receivedGroupId: activity.groupId,
+  //           currentGroupId: groupId,
+  //           pageId: activity.pageId,
+  //         });
+
+  //         if (activity.activityType !== "CANVAS_UPDATED") return;
+
+  //         void applyRemoteCanvasUpdate(activity);
+  //       } catch (error) {
+  //         console.error(
+  //           "Failed to parse whiteboard activity:",
+  //           error
+  //         );
+  //       }
+  //     }
+  //   );
+
+  //   return () => {
+  //     unsubscribe?.();
+  //   };
+  // }, [
+  //   connected,
+  //   boardId,
+  //   groupId,
+  //   subscribe,
+  //   applyRemoteCanvasUpdate,
+  // ]);
   const sendWhiteboardActivity = useCallback(
-    (pageId: string, instance: Canvas) => {
-      if (!connected || !boardId || !groupId) {
+    (
+      pageId: string,
+      activityType: "OBJECT_UPSERT" | "OBJECT_REMOVED",
+      object: any,
+    ) => {
+      if (!connectedRef.current || !boardId || !groupId || !userId) {
         console.warn("Whiteboard WebSocket not ready", {
-          connected,
+          connected: connectedRef.current,
           boardId,
-          groupId, userId,
+          groupId,
+          userId,
         });
         return;
       }
 
-      const payload = {
-        userId,
-        groupId,
-        boardId,
-        pageId,
-        activityType: "CANVAS_UPDATED",
-        canvas: instance.toJSON(),
-        timestamp: new Date().toISOString(),
-      };
+      const objectId = ensureObjectId(object);
 
-      console.log("Sending whiteboard activity:", payload);
+      const payload: WhiteboardActivity =
+        activityType === "OBJECT_UPSERT"
+          ? {
+            activityType,
+            boardId,
+            groupId,
+            pageId,
+            userId: String(userId),
+            objectId,
+            object: object.toObject(["whiteboardObjectId"]),
+            timestamp: new Date().toISOString(),
+          }
+          : {
+            activityType,
+            boardId,
+            groupId,
+            pageId,
+            userId: String(userId),
+            objectId,
+            timestamp: new Date().toISOString(),
+          };
 
-      publish("/app/queue/groupWhiteBoard_activity", payload);
+      const payloadSize = new Blob([
+        JSON.stringify(payload),
+      ]).size;
+
+      console.log(
+        `Whiteboard ${activityType}: ${(payloadSize / 1024).toFixed(2)} KB`,
+        payload,
+      );
+
+      publishRef.current(
+        "/app/queue/groupWhiteBoard_activity",
+        payload,
+      );
     },
-    [connected, boardId, groupId, publish]
+    [boardId, groupId, userId],
   );
-
   const handleCanvasReady = useCallback(
     (pageId: string, instance: Canvas) => {
       canvasRefs.current.set(pageId, instance);
@@ -326,16 +491,29 @@ const WhiteboardPage: React.FC = () => {
         setObjectCount(instance.getObjects().length);
       }
 
-      const initialSnapshot = JSON.stringify(instance.toJSON());
+      const initialSnapshot = JSON.stringify(
+        instance.toJSON(),
+      );
 
       historyRef.current.set(pageId, [initialSnapshot]);
       historyIndexRef.current.set(pageId, 0);
 
-      const handleChange = () => {
-        // Do not broadcast changes received from another user.
-        if (applyingRemoteUpdateRef.current.has(pageId)) {
+      const handleLocalChange = (
+        event: any,
+        activityType: "OBJECT_UPSERT" | "OBJECT_REMOVED",
+      ) => {
+        if (
+          applyingRemoteUpdateRef.current.has(pageId) ||
+          restoringRef.current
+        ) {
           return;
         }
+
+        const object = event?.target;
+
+        if (!object) return;
+
+        ensureObjectId(object);
 
         if (activePageIdRef.current === pageId) {
           setObjectCount(instance.getObjects().length);
@@ -343,23 +521,50 @@ const WhiteboardPage: React.FC = () => {
 
         saveSnapshot(pageId, instance);
         scheduleSave();
-        sendWhiteboardActivity(pageId, instance);
-      };
-      const pendingUpdate =
-        pendingRemoteUpdatesRef.current.get(pageId);
 
-      if (pendingUpdate) {
+        sendWhiteboardActivity(
+          pageId,
+          activityType,
+          object,
+        );
+      };
+
+      const handleObjectAdded = (event: any) => {
+        handleLocalChange(event, "OBJECT_UPSERT");
+      };
+
+      const handleObjectModified = (event: any) => {
+        handleLocalChange(event, "OBJECT_UPSERT");
+      };
+
+      const handleObjectRemoved = (event: any) => {
+        handleLocalChange(event, "OBJECT_REMOVED");
+      };
+
+      instance.on("object:added", handleObjectAdded);
+      instance.on("object:modified", handleObjectModified);
+      instance.on("object:removed", handleObjectRemoved);
+
+      // Process every queued update in order after the canvas is ready.
+      const pending =
+        pendingRemoteUpdatesRef.current.get(pageId) ?? [];
+
+      if (pending.length) {
         pendingRemoteUpdatesRef.current.delete(pageId);
 
-        void applyRemoteCanvasUpdate(pendingUpdate);
+        void (async () => {
+          for (const update of pending) {
+            await applyRemoteCanvasUpdate(update);
+          }
+        })();
       }
-
-      instance.on("object:added", handleChange);
-      instance.on("object:modified", handleChange);
-      instance.on("object:removed", handleChange);
-      // instance.on("path:created", handleChange);
     },
-    [saveSnapshot, scheduleSave, sendWhiteboardActivity,applyRemoteCanvasUpdate]
+    [
+      saveSnapshot,
+      scheduleSave,
+      sendWhiteboardActivity,
+      applyRemoteCanvasUpdate,
+    ],
   );
 
   const handleCanvasDispose = useCallback((pageId: string) => {
@@ -474,8 +679,17 @@ const WhiteboardPage: React.FC = () => {
 
       case "circle":
         object = new Circle({
-          ...common,
+          left: 150,
+          top: 120,
           radius: 65,
+          fill: "rgba(0, 0, 0, 0)",
+          stroke: color || "#000000",
+          strokeWidth: Math.max(strokeWidth || 1, 2),
+          strokeUniform: true,
+          selectable: true,
+          evented: true,
+          visible: true,
+          objectCaching: false,
         });
         break;
 
@@ -506,7 +720,6 @@ const WhiteboardPage: React.FC = () => {
     }
 
     if (!object) return;
-
     canvas.add(object);
     canvas.setActiveObject(object);
     canvas.requestRenderAll();

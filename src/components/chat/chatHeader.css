@@ -55,3 +55,32 @@
 .white-board-button:hover{
   border: 1px solid var(--primary) !important;
 }
+
+
+.group-call-btn {
+  color: var(--primary) !important;
+  background: var(--surface-hover) !important;
+}
+
+.group-call-btn:hover {
+  color: var(--primary-hover, var(--primary)) !important;
+  background: var(--surface-secondary, var(--surface-hover)) !important;
+  transform: scale(1.05);
+}
+
+.chat-header-call-actions .ant-btn {
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 520px) {
+  .chat-header-call-actions {
+    gap: 2px;
+    padding-right: 6px;
+  }
+
+  .chat-header-call-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+}

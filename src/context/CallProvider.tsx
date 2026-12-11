@@ -412,12 +412,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
             {children}
             <audio
                 ref={ringbackAudioRef}
-                src="/public/RingBack.mp3"
+                src="/RingBack.mp3"
                 preload="auto"
             />
             <audio
                 ref={incomingAudioRef}
-                src="/public/ringtone.mp3"
+                src="/ringtone.mp3"
                 preload="auto"
             />
             <CallingModal

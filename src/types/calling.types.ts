@@ -88,3 +88,19 @@ export interface CallSignal {
   data?: any;
   status?: CallStatus;
 }
+
+export type GroupCallSignalType =
+  | "GROUP_CALL_REQUEST"
+  | "GROUP_CALL_JOIN"
+  | "GROUP_CALL_LEAVE"
+  | "GROUP_CALL_END";
+
+export interface GroupCallSignal {
+  callId: string;
+  groupId: string;
+  receiverId?: string;
+  senderId?: string;
+  senderName?: string;
+  signalType: GroupCallSignalType;
+  callType: CallType;
+}

@@ -1,0 +1,451 @@
+.group-calling-modal .ant-modal-content {
+    background: var(--surface-strong);
+    background-image: var(--bg-gradient);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.group-calling-modal .ant-typography {
+    color: var(--text-primary);
+}
+
+.group-calling-modal .ant-typography-secondary {
+    color: var(--text-secondary);
+}
+
+.group-call-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 440px;
+    max-height: 85vh;
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+/* Subtle ambient glow orb in the corner */
+.group-call-container::before {
+    content: "";
+    position: absolute;
+    top: -90px;
+    right: -90px;
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: var(--orb-color);
+    filter: blur(48px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.group-call-header,
+.group-call-content,
+.group-call-controls {
+    position: relative;
+    z-index: 1;
+}
+
+/* Header */
+.group-call-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    background: var(--surface-soft);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+}
+
+.group-call-header-info,
+.group-call-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.group-call-header-info .ant-typography {
+    margin: 0;
+}
+
+.group-call-header-info h5.ant-typography {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.group-call-icon {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-border);
+    color: var(--primary-hover);
+    font-size: 20px;
+    box-shadow: 0 6px 18px var(--bubble-shadow);
+}
+
+.group-call-header-actions .ant-btn {
+    color: var(--text-secondary);
+    border-radius: 10px;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.group-call-header-actions .ant-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+/* Scrollable body */
+.group-call-content {
+    overflow-y: auto;
+    padding: 24px;
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+}
+
+.group-call-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.group-call-content::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border-radius: 999px;
+}
+
+.group-call-loading {
+    display: flex;
+    min-height: 320px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+
+/* Lobby view */
+.group-call-lobby {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.group-call-lobby-heading {
+    text-align: center;
+}
+
+.group-call-lobby-heading h3.ant-typography {
+    margin-bottom: 4px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.group-call-preview {
+    min-height: 168px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background: linear-gradient(145deg, var(--surface) 0%, var(--surface-soft) 100%);
+    box-shadow: inset 0 1px 0 var(--border), var(--bubble-shadow);
+}
+
+.group-call-preview h4.ant-typography {
+    margin: 4px 0 0;
+    font-weight: 600;
+}
+
+.group-call-preview-icon {
+    width: 66px;
+    height: 66px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-border);
+    color: var(--primary-hover);
+    font-size: 28px;
+    box-shadow: 0 10px 24px var(--bubble-shadow);
+}
+
+.group-call-participant-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 2px;
+}
+
+/* Participant grids */
+.group-call-participant-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+}
+
+.group-call-participant-grid.active {
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    gap: 14px;
+}
+
+.group-participant-tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    transition: transform 0.18s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.group-participant-tile:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary-border);
+    background: var(--surface-hover);
+    box-shadow: 0 8px 20px var(--bubble-shadow);
+}
+
+.group-participant-tile .ant-avatar {
+    flex-shrink: 0;
+    border: 2px solid var(--primary-border);
+    background: var(--primary-soft);
+    color: var(--text-primary);
+}
+
+.group-participant-tile.in-call {
+    min-height: 146px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px 14px;
+    text-align: center;
+    background: linear-gradient(180deg, var(--surface-hover) 0%, var(--surface) 100%);
+    border-color: var(--border-strong);
+}
+
+.group-participant-tile.in-call .ant-avatar {
+    border-color: var(--online);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--online) 18%, transparent);
+}
+
+.group-participant-details {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+}
+
+.group-participant-details .ant-typography {
+    max-width: 100%;
+    line-height: 1.3;
+}
+
+.group-participant-mic {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    color: var(--online);
+    font-size: 12px;
+}
+
+/* Lobby buttons */
+.group-call-lobby-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding-top: 6px;
+}
+
+.group-call-lobby-actions .ant-btn {
+    border-radius: 12px;
+    height: 44px;
+    padding-inline: 22px;
+    font-weight: 500;
+}
+
+.group-call-lobby-actions .ant-btn-primary {
+    background: var(--primary);
+    border-color: var(--primary-border);
+    color: var(--primary-text);
+    box-shadow: 0 8px 20px var(--bubble-shadow);
+}
+
+.group-call-lobby-actions .ant-btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-border);
+}
+
+.group-call-lobby-actions .ant-btn-default {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.group-call-lobby-actions .ant-btn-default:hover {
+    background: var(--surface-hover);
+    border-color: var(--primary-border);
+    color: var(--text-primary);
+}
+
+/* Active call view */
+.group-call-active {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.group-call-active-status {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+}
+
+.group-call-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warning);
+    box-shadow: 0 0 8px var(--warning);
+    animation: callPulse 1.8s infinite ease-in-out;
+}
+
+@keyframes callPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.85);
+    }
+}
+
+.group-call-media-notice {
+    padding: 12px 16px;
+    border: 1px solid var(--primary-border);
+    border-radius: 12px;
+    background: var(--primary-soft);
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+}
+
+/* Bottom control bar */
+.group-call-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 16px 22px;
+    background: var(--surface-soft);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+}
+
+.group-call-controls .ant-btn {
+    width: 50px;
+    height: 50px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    box-shadow: 0 4px 12px var(--bubble-shadow);
+    transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.group-call-controls .ant-btn:hover {
+    transform: translateY(-2px);
+    background: var(--surface-hover);
+    border-color: var(--primary-border);
+    color: var(--text-primary);
+}
+
+/* Active toggled state (muted / camera off / speaker off) */
+.group-call-controls .ant-btn.control-active {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+    color: var(--primary-hover);
+}
+
+/* End call button */
+.group-call-controls .ant-btn.group-call-end-button {
+    width: 56px;
+    height: 50px;
+    border-radius: 16px;
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #ffffff;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.group-call-controls .ant-btn.group-call-end-button:hover {
+    background: color-mix(in srgb, var(--danger) 85%, #000000);
+    border-color: var(--danger);
+    color: #ffffff;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+    .group-call-header {
+        padding: 14px 16px;
+    }
+
+    .group-call-content {
+        padding: 16px;
+    }
+
+    .group-call-participant-grid,
+    .group-call-participant-grid.active {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .group-participant-tile {
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .group-participant-tile.in-call {
+        min-height: 124px;
+        padding: 14px 10px;
+    }
+
+    .group-call-lobby-actions {
+        flex-direction: column;
+    }
+
+    .group-call-lobby-actions .ant-btn {
+        width: 100%;
+    }
+
+    .group-call-controls {
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .group-call-controls .ant-btn {
+        width: 46px;
+        height: 46px;
+    }
+}

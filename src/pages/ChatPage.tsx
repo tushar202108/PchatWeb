@@ -14,7 +14,7 @@ import { useScheduledMessages } from "../hooks/useScheduledMessages";
 import { useAuth } from "../context/authContext";
 import { useWebSocket } from "../context/WebSocketContext";
 import { useCall } from "../context/CallProvider";
-
+import GroupCallingModal from "../components/call/GroupCallingModal";
 import { useChatHandlers } from "../hooks/useChatHandlers";
 import { useChatState } from "../hooks/chats/useChatState";
 import { useChatData } from "../hooks/chats/useChatData";
@@ -67,7 +67,9 @@ export default function ChatPage() {
   // Global calling state and actions.
   // CallingModal and WebRTC are owned by CallProvider.
   const { startCall: startGlobalCall } = useCall();
-
+  const [groupCallOpen, setGroupCallOpen] = useState(false);
+  const [groupCallType, setGroupCallType] =
+    useState<"AUDIO" | "VIDEO">("AUDIO");
   const userId = String(user?.id ?? "");
   const userEmail = String(user?.email ?? "");
 
@@ -129,15 +131,15 @@ export default function ChatPage() {
 
   //---------------------Chat Scheduler ----------------------------------------
   const { scheduleMessage } = useScheduledMessages({
-  userId,
-  userEmail,
-  selected,
-  connected,
-  messagesByConversation,
-  setMessagesByConversation,
-  setConversations,
-  publish,
-});
+    userId,
+    userEmail,
+    selected,
+    connected,
+    messagesByConversation,
+    setMessagesByConversation,
+    setConversations,
+    publish,
+  });
   // ---------------------------------------------------------------------------
   // Chat data
   // ---------------------------------------------------------------------------
@@ -169,6 +171,7 @@ export default function ChatPage() {
     localDataLoaded,
     setLocalDataLoaded,
   });
+
 
   // ---------------------------------------------------------------------------
   // Messages
@@ -897,6 +900,24 @@ export default function ChatPage() {
       !selected.username
     ),
   );
+  //------------------Group-Call ----------------------------------------------
+  const startGroupCall = useCallback(
+    (callType: "AUDIO" | "VIDEO") => {
+      if (!selected || !isSelectedGroup) {
+        antdMessage.warning("Please select a group first");
+        return;
+      }
+
+      if (!connected) {
+        antdMessage.error("Not connected to server");
+        return;
+      }
+
+      setGroupCallType(callType);
+      setGroupCallOpen(true);
+    },
+    [selected, isSelectedGroup, connected],
+  );
 
   // ---------------------------------------------------------------------------
   // Leave group
@@ -1106,8 +1127,8 @@ export default function ChatPage() {
     <div className="app-shell">
       <Layout
         className={`chat-layout ${mobileView === "chat"
-            ? "show-chat"
-            : "show-sidebar"
+          ? "show-chat"
+          : "show-sidebar"
           }`}
       >
         {/* Sidebar */}
@@ -1180,6 +1201,8 @@ export default function ChatPage() {
                 }}
                 onAudioCall={() => void startCall("AUDIO")}
                 onVideoCall={() => void startCall("VIDEO")}
+                onGroupAudioCall={() => startGroupCall("AUDIO")}
+                onGroupVideoCall={() => startGroupCall("VIDEO")}
               />
 
               {pinnedMessages.length > 0 && (
@@ -1324,8 +1347,8 @@ export default function ChatPage() {
                 sendLabel={sys.sys.chat.send}
                 viewOnce={viewOnce}
                 onViewOnceChange={setViewOnce}
-                onSchedule={async(scheduledAt) =>
-                 await  scheduleMessage(draft, scheduledAt)
+                onSchedule={async (scheduledAt) =>
+                  await scheduleMessage(draft, scheduledAt)
                 }
               />
 
@@ -1344,7 +1367,8 @@ export default function ChatPage() {
 
               {/* Group information */}
               {isSelectedGroup && (
-                <GroupInfoModal
+      <>
+            <GroupInfoModal
                   open={groupInfoOpen}
                   group={selected}
                   messages={messages}
@@ -1367,6 +1391,19 @@ export default function ChatPage() {
                     handleGroupDetailsUpdated
                   }
                 />
+                <GroupCallingModal
+    open={groupCallOpen}
+    group={selected && isSelectedGroup ? selected : null}
+    currentUserId={String(userId)}
+    contacts={contacts.map((contact) => ({
+        id: String(contact.id),
+        name: contact.name,
+        email: contact.subtitle,
+    }))}
+    callType={groupCallType}
+    onClose={() => setGroupCallOpen(false)}
+/>
+      </>
               )}
             </>
           ) : (

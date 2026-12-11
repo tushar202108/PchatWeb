@@ -21,6 +21,10 @@ interface Props {
   onOpenDetails: () => void;
   onAudioCall: () => void;
   onVideoCall: () => void;
+
+  // Group calling
+  onGroupAudioCall?: () => void;
+  onGroupVideoCall?: () => void;
 }
 
 export default function ChatHeader({
@@ -30,6 +34,8 @@ export default function ChatHeader({
   onOpenDetails,
   onAudioCall,
   onVideoCall,
+  onGroupAudioCall,
+  onGroupVideoCall,
 }: Props) {
   const [profileImage, setProfileImage] = useState("");
 
@@ -41,13 +47,13 @@ export default function ChatHeader({
 
   const peerUserId = !isGroup ? selected.id : undefined;
   const navigate = useNavigate();
+
   const isOnline = !isGroup && onlineUsers.some(
     (username) =>
       username.trim().toLowerCase() ===
       String(selected.username ?? "").trim().toLowerCase()
   );
 
-  // Load personal or group image.
   useEffect(() => {
     let cancelled = false;
 
@@ -80,7 +86,6 @@ export default function ChatHeader({
     };
   }, [selected.id, selected.groupImage, isGroup]);
 
-  // Listen for personal profile image updates.
   useEffect(() => {
     if (isGroup || !peerUserId) return;
 
@@ -95,7 +100,6 @@ export default function ChatHeader({
     return unsubscribe;
   }, [peerUserId, isGroup]);
 
-  // Listen for group image updates.
   useEffect(() => {
     if (!isGroup || !selected.groupImage) return;
 
@@ -111,7 +115,7 @@ export default function ChatHeader({
   }, [isGroup, selected.groupImage]);
 
   return (
-    <div className="chat-header" >
+    <div className="chat-header">
       <Button
         type="text"
         icon={<ArrowLeftOutlined />}
@@ -145,8 +149,9 @@ export default function ChatHeader({
             {!isGroup && (
               <span className={isOnline ? "online-status" : "offline-status"}>
                 <span
-                  className={`status-dot ${isOnline ? "online-dot" : "offline-dot"
-                    }`}
+                  className={`status-dot ${
+                    isOnline ? "online-dot" : "offline-dot"
+                  }`}
                 />
                 {isOnline ? "Online" : "Offline"}
               </span>
@@ -155,27 +160,52 @@ export default function ChatHeader({
         </div>
       </button>
 
-      {!isGroup && (
+      {!isGroup ? (
         <div className="chat-header-call-actions">
-          <Button
-            type="text"
-            icon={<PhoneOutlined />}
-            className="chat-header-call-btn"
-            title="Voice call"
-            aria-label="Start voice call"
-            onClick={onAudioCall}
-          />
+          <Tooltip title="Voice call">
+            <Button
+              type="text"
+              icon={<PhoneOutlined />}
+              className="chat-header-call-btn"
+              aria-label="Start voice call"
+              onClick={onAudioCall}
+            />
+          </Tooltip>
 
-          <Button
-            type="text"
-            icon={<VideoCameraOutlined />}
-            className="chat-header-call-btn"
-            title="Video call"
-            aria-label="Start video call"
-            onClick={onVideoCall}
-          />
+          <Tooltip title="Video call">
+            <Button
+              type="text"
+              icon={<VideoCameraOutlined />}
+              className="chat-header-call-btn"
+              aria-label="Start video call"
+              onClick={onVideoCall}
+            />
+          </Tooltip>
+        </div>
+      ) : (
+        <div className="chat-header-call-actions">
+          <Tooltip title="Start group voice call">
+            <Button
+              type="text"
+              icon={<PhoneOutlined />}
+              className="chat-header-call-btn group-call-btn"
+              aria-label="Start group voice call"
+              onClick={onGroupAudioCall}
+            />
+          </Tooltip>
+
+          <Tooltip title="Start group video call">
+            <Button
+              type="text"
+              icon={<VideoCameraOutlined />}
+              className="chat-header-call-btn group-call-btn"
+              aria-label="Start group video call"
+              onClick={onGroupVideoCall}
+            />
+          </Tooltip>
         </div>
       )}
+
       {isGroup && selected?.boardId && (
         <Tooltip title="Open Group Whiteboard">
           <Button

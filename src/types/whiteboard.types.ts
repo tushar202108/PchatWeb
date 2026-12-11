@@ -25,10 +25,22 @@ export interface WhiteboardMember {
   avatar?: string;
 }
 export interface WhiteboardActivity {
-  activityType: string;
+  activityType:
+    | "CANVAS_UPDATED"
+    | "OBJECT_UPSERT"
+    | "OBJECT_REMOVED"
+    | string;
+
   boardId: string;
   groupId: string;
   pageId: string;
-  canvas: any;
+  userId?: string;
   timestamp?: string;
+
+  // Legacy full-canvas update
+  canvas?: any;
+
+  // Incremental updates
+  objectId?: string;
+  object?: any;
 }

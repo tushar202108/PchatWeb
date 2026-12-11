@@ -6,7 +6,7 @@ import {
 } from "fabric";
 
 import type { WhiteboardTool } from "../../types/whiteboard.types";
-import type { IMessage } from "@stomp/stompjs";
+// import type { IMessage } from "@stomp/stompjs";
 import "./whiteboard.css";
 
 interface WhiteboardCanvasProps {
@@ -56,9 +56,19 @@ const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
         selection: false,
       });
 
-      instance.freeDrawingBrush = new PencilBrush(instance);
-      instance.freeDrawingBrush.color = color;
-      instance.freeDrawingBrush.width = strokeWidth;
+      // instance.freeDrawingBrush = new PencilBrush(instance);
+      // instance.freeDrawingBrush.color = color;
+      // instance.freeDrawingBrush.width = strokeWidth;
+      const brush = new PencilBrush(instance);
+
+      brush.color = color;
+      brush.width = strokeWidth;
+
+      // Ignore very small movements between consecutive pointer points.
+      // This reduces the serialized size of freehand paths.
+      (brush as any).decimate = 3;
+
+      instance.freeDrawingBrush = brush;
 
       fabricRef.current = instance;
 

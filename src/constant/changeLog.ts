@@ -362,4 +362,37 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 33,
+    title: "V-0.2.2",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Scheduler Implemented",
+      },
+    ],
+  },
+  {
+    id: 34,
+    title: "V-0.2.3",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Scheduler Implemented",
+      },
+    ],
+  },
+   {
+    id: 35,
+    title: "V-0.2.4",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "WhiteBoard Implemented with WebSocket",
+      },
+    ],
+  },
 ];
