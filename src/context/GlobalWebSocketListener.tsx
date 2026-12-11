@@ -115,10 +115,10 @@ export default function GlobalBroadcastListener({
     );
 
     // 8. Group whiteboard activity
-    subscribeJson(
-      "/user/queue/group_whiteBoard",
-      "pchat:whiteboard-activity"
-    );
+    // subscribeJson(
+    //   "/user/queue/group_whiteBoard",
+    //   "pchat:whiteboard-activity"
+    // );
 
     // 9. Incoming call signals
     subscribeJson(
