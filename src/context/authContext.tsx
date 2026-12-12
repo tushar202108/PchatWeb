@@ -61,6 +61,21 @@ const refreshProfileImage = useCallback(async () => {
 
   setProfileImageUrl(imageUrl);
 }, [user?.id]);
+// Listen for profile image changes from WebSocket/cache refresh.
+useEffect(() => {
+  if (!user?.id) return;
+
+  const currentUserId = String(user.id);
+
+  const unsubscribe = ProfileImage.subscribe((updatedUserId, imageUrl) => {
+    if (String(updatedUserId) === currentUserId) {
+      setProfileImageUrl(imageUrl);
+      console.log("My profile image updated:", updatedUserId);
+    }
+  });
+
+  return unsubscribe;
+}, [user?.id]);
   const restoreSession = useCallback(async () => {
     try {
       const refreshToken = tokenStore.getRefreshToken();

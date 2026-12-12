@@ -257,7 +257,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const handleIncomingCallSignal = useCallback(
         async (signal: IncomingCallSignal) => {
             if (!signal?.callId || !signal.signalType) return;
-
+            if ((signal as any).groupId) return;
             const senderId = signal.senderId;
 
             switch (signal.signalType as CallSignalType) {

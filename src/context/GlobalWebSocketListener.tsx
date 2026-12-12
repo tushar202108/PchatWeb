@@ -55,23 +55,49 @@ export default function GlobalBroadcastListener({
     };
 
     // 1. Global broadcast
+    // subscribeJson(
+    //   "/user/topic/broadcast",
+    //   "app-broadcast",
+    //   async (broadcast) => {
+    //     if (
+    //       broadcast.message === "profileUpdated" &&
+    //       broadcast.userId
+    //     ) {
+    //       const userId = String(broadcast.userId);
+
+    //       ProfileImage.clearProfileImage(userId);
+    //       await ProfileImage.refreshProfileImage(userId);
+
+    //       console.log("Profile image refreshed:", userId);
+    //     }
+    //   }
+    // );
     subscribeJson(
-      "/user/topic/broadcast",
-      "app-broadcast",
-      async (broadcast) => {
-        if (
-          broadcast.message === "profileUpdated" &&
-          broadcast.userId
-        ) {
-          const userId = String(broadcast.userId);
+  "/user/topic/broadcast",
+  "app-broadcast",
+  async (broadcast) => {
+    if (
+      broadcast?.message === "profileUpdated" &&
+      broadcast?.userId != null
+    ) {
+      const userId = String(broadcast.userId);
 
-          ProfileImage.clearProfileImage(userId);
-          await ProfileImage.refreshProfileImage(userId);
+      console.log("Profile update received for:", userId);
 
-          console.log("Profile image refreshed:", userId);
-        }
+      try {
+        await ProfileImage.refreshProfileImage(userId);
+
+        console.log("Profile image refreshed successfully:", userId);
+      } catch (error) {
+        console.error(
+          "Failed to refresh profile image:",
+          userId,
+          error
+        );
       }
-    );
+    }
+  }
+);
 
     // 2. Incoming private messages
     subscribeJson(

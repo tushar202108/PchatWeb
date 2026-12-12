@@ -1,452 +1,3 @@
-
-// import { useCallback, useEffect, useMemo, useState } from "react";
-// import {
-//     // Avatar,
-//     Button,
-//     Modal,
-//     Spin,
-//     Tooltip,
-//     Typography,
-//     message as antdMessage,
-// } from "antd";
-
-// import {
-//     AudioOutlined,
-//     AudioMutedOutlined,
-//     VideoCameraOutlined,
-//     VideoCameraAddOutlined,
-//     // VideoCameraFilled,
-//     SoundOutlined,
-//     PhoneOutlined,
-//     // UserOutlined,
-//     CloseOutlined,
-//     ExpandOutlined,
-//     TeamOutlined,
-// } from "@ant-design/icons";
-
-// import { groupService } from "../../services/groupServices";
-// import { ProfileImage } from "../../services/ProfileImageService";
-
-// import type { GroupMember } from "../../types/groupInfoModal.types";
-
-// import "./groupCalling.css";
-// import { webSocketService } from "../../Axios/webSocketService";
-// import type { GroupCallingModalProps, Participant } from "../../types/GroupCall.types";
-// import { ParticipantTile } from "./groupcallTileFunction";
-
-// const { Text, Title } = Typography;
-
-
-
-// export default function GroupCallingModal({
-//     open,
-//     group,
-//     currentUserId,
-//     contacts = [],
-//     callType,
-//     onClose,
-// }: GroupCallingModalProps) {
-//     const [members, setMembers] = useState<GroupMember[]>([]);
-//     const [participants, setParticipants] = useState<Participant[]>([]);
-//     const [loading, setLoading] = useState(false);
-
-//     const [callStarted, setCallStarted] = useState(false);
-//     const [muted, setMuted] = useState(false);
-//     const [cameraEnabled, setCameraEnabled] = useState(
-//         callType === "VIDEO"
-//     );
-//     const [speakerEnabled, setSpeakerEnabled] = useState(true);
-//     const [expanded, setExpanded] = useState(false);
-
-//     const groupId = useMemo(
-//         () => group?.groupId || group?.id || "",
-//         [group]
-//     );
-
-//     const loadMembers = useCallback(async () => {
-//         if (!groupId) return;
-
-//         try {
-//             setLoading(true);
-
-//             const response = await groupService.getGroupMembers(groupId);
-//             // console.log("GroupMemberresponse",responseGetGroupMembers)
-//             const result: GroupMember[] = Array.isArray(response)
-//                 ? response
-//                 : Array.isArray(response?.members)
-//                     ? response.members
-//                     : Array.isArray(response?.data)
-//                         ? response.data
-//                         : Array.isArray(response?.data?.members)
-//                             ? response.data.members
-//                             : [];
-
-//             const activeMembers = result.filter(
-//                 (member) =>
-//                     member.status?.toUpperCase() === "ACTIVE"
-//             );
-
-//             setMembers(activeMembers);
-//         } catch (error) {
-//             console.error("Unable to load group call participants:", error);
-//             antdMessage.error("Unable to load group participants");
-//         } finally {
-//             setLoading(false);
-//         }
-//     }, [groupId]);
-
-//     useEffect(() => {
-//         if (!open || !groupId) return;
-
-//         setCallStarted(false);
-//         setMuted(false);
-//         setCameraEnabled(callType === "VIDEO");
-//         setSpeakerEnabled(true);
-
-//         void loadMembers();
-//     }, [open, groupId, callType, loadMembers]);
-
-//     useEffect(() => {
-//         if (!members.length) {
-//             setParticipants([]);
-//             return;
-//         }
-
-//         let cancelled = false;
-
-//         const loadParticipantDetails = async () => {
-//             const result = await Promise.all(
-//                 members.map(async (member) => {
-//                     const memberId = String(member.userId);
-
-//                     const contact = contacts.find(
-//                         (item) =>
-//                             String(item.id) === memberId ||
-//                             item.email?.toLowerCase() === memberId.toLowerCase()
-//                     );
-//                     const creator = member.chatGroup?.createdBy;
-
-//                     const name =
-//                         contact?.name ||
-//                         (creator && String(creator.id) === memberId
-//                             ? creator.username
-//                             : "") ||
-//                         (memberId === String(currentUserId)
-//                             ? "You"
-//                             : `User ${memberId}`);
-
-//                     let avatar: string | undefined;
-
-//                     try {
-//                         avatar = await ProfileImage.getProfileImage(memberId);
-//                     } catch {
-//                         avatar = undefined;
-//                     }
-
-//                     return {
-//                         id: memberId,
-//                         name,
-//                         role: member.role || "MEMBER",
-//                         isMe: memberId === String(currentUserId),
-//                         avatar,
-//                     };
-//                 })
-//             );
-//                     console.log("resultOfGroupMember",result)
-
-
-//             if (!cancelled) {
-//                 setParticipants(result);
-//             }
-//         };
-
-//         void loadParticipantDetails();
-
-//         return () => {
-//             cancelled = true;
-//         };
-//     }, [members, contacts, currentUserId]);
-
-// const handleStartCall = () => {
-//     if (!groupId || !participants.length) {
-//         antdMessage.warning("No active group members found");
-//         return;
-//     }
-//     console.log("participantsGroupCall",members)
-//     const callId = crypto.randomUUID();
-
-//     const payload = {
-//         callId,
-//         groupId,
-//         senderId: String(currentUserId),
-//         signalType: "CALL_REQUEST",
-//         callType,
-//         participants: participants.map((member) => member.id),
-//     };
-
-//     // This needs a matching backend message handler.
-//     webSocketService.publish("/app/group.call", payload);
-
-//     setCallStarted(true);
-// };
-
-//     const handleEndCall = () => {
-//         setCallStarted(false);
-//         setMuted(false);
-//         setCameraEnabled(callType === "VIDEO");
-//         onClose();
-//     };
-
-//     const callTitle =
-//         callType === "VIDEO" ? "Group video call" : "Group audio call";
-
-//     if (!group) return null;
-
-//     return (
-//         <Modal
-//             open={open}
-//             onCancel={handleEndCall}
-//             footer={null}
-//             width={expanded ? "96vw" : "min(900px, 94vw)"}
-//             centered
-//             destroyOnHidden
-//             closable={false}
-//             className="group-calling-modal"
-//             // styles={{
-//             //     container: {
-//             //         background: "var(--bg-gradient)",
-//             //         border: "1px solid var(--border)",
-//             //         borderRadius: 18,
-//             //         padding: 0,
-//             //         overflow: "hidden",
-//             //     },
-//             //     body: {
-//             //         padding: 0,
-//             //     },
-//             // }}
-//         >
-//             <div className="group-call-container">
-//                 <div className="group-call-header">
-//                     <div className="group-call-header-info">
-//                         <div className="group-call-icon">
-//                             <TeamOutlined />
-//                         </div>
-
-//                         <div>
-//                             <Title level={5}>
-//                                 {group.name}
-//                             </Title>
-
-//                             <Text type="secondary">
-//                                 {callStarted
-//                                     ? callTitle
-//                                     : `${participants.length} participants`}
-//                             </Text>
-//                         </div>
-//                     </div>
-
-//                     <div className="group-call-header-actions">
-//                         <Tooltip title="Expand">
-//                             <Button
-//                                 type="text"
-//                                 icon={<ExpandOutlined />}
-//                                 onClick={() => setExpanded((value) => !value)}
-//                             />
-//                         </Tooltip>
-
-//                         <Tooltip title="Close">
-//                             <Button
-//                                 type="text"
-//                                 icon={<CloseOutlined />}
-//                                 onClick={handleEndCall}
-//                             />
-//                         </Tooltip>
-//                     </div>
-//                 </div>
-
-//                 <div className="group-call-content">
-//                     {loading ? (
-//                         <div className="group-call-loading">
-//                             <Spin size="large" />
-//                             <Text type="secondary">
-//                                 Loading group participants...
-//                             </Text>
-//                         </div>
-//                     ) : (
-//                         <>
-//                             {!callStarted ? (
-//                                 <div className="group-call-lobby">
-//                                     <div className="group-call-lobby-heading">
-//                                         <Title level={3}>
-//                                             Start a {callType.toLowerCase()} call
-//                                         </Title>
-
-//                                         <Text type="secondary">
-//                                             All active group members are included.
-//                                         </Text>
-//                                     </div>
-
-//                                     <div className="group-call-preview">
-//                                         <div className="group-call-preview-icon">
-//                                             <TeamOutlined />
-//                                         </div>
-
-//                                         <Title level={4}>
-//                                             {group.name}
-//                                         </Title>
-
-//                                         <Text type="secondary">
-//                                             {participants.length} active participants
-//                                         </Text>
-//                                     </div>
-
-//                                     <div className="group-call-participant-heading">
-//                                         <Text strong>
-//                                             Participants
-//                                         </Text>
-
-//                                         <Text type="secondary">
-//                                             {participants.length} members
-//                                         </Text>
-//                                     </div>
-
-//                                     <div className="group-call-participant-grid">
-//                                         {participants.map((participant) => (
-//                                             <ParticipantTile
-//                                                 key={participant.id}
-//                                                 participant={participant}
-//                                                 inCall={false}
-//                                             />
-//                                         ))}
-//                                     </div>
-
-//                                     <div className="group-call-lobby-actions">
-//                                         <Button
-//                                             type="primary"
-//                                             size="large"
-//                                             icon={
-//                                                 callType === "VIDEO"
-//                                                     ? <VideoCameraOutlined />
-//                                                     : <AudioOutlined />
-//                                             }
-//                                             onClick={handleStartCall}
-//                                             disabled={!participants.length}
-//                                         >
-//                                             Start group call
-//                                         </Button>
-
-//                                         <Button
-//                                             size="large"
-//                                             onClick={onClose}
-//                                         >
-//                                             Cancel
-//                                         </Button>
-//                                     </div>
-//                                 </div>
-//                             ) : (
-//                                 <div className="group-call-active">
-//                                     <div className="group-call-active-status">
-//                                         <div className="group-call-status-dot" />
-//                                         <Text type="secondary">
-//                                             Group call interface preview
-//                                         </Text>
-//                                     </div>
-
-//                                     <div className="group-call-participant-grid active">
-//                                         {participants.map((participant) => (
-//                                             <ParticipantTile
-//                                                 key={participant.id}
-//                                                 participant={participant}
-//                                                 inCall
-//                                                 muted={participant.isMe ? muted : false}
-//                                             />
-//                                         ))}
-//                                     </div>
-
-//                                     <div className="group-call-media-notice">
-//                                         Media connection will be enabled when
-//                                         the group-call backend is integrated.
-//                                     </div>
-//                                 </div>
-//                             )}
-//                         </>
-//                     )}
-//                 </div>
-
-//                 {callStarted && (
-//                     <div className="group-call-controls">
-//                         <Tooltip title={muted ? "Unmute" : "Mute"}>
-//                             <Button
-//                                 shape="circle"
-//                                 size="large"
-//                                 className={muted ? "control-active" : ""}
-//                                 icon={
-//                                     muted
-//                                         ? <AudioMutedOutlined />
-//                                         : <AudioOutlined />
-//                                 }
-//                                 onClick={() => setMuted((value) => !value)}
-//                             />
-//                         </Tooltip>
-
-//                         {callType === "VIDEO" && (
-//                             <Tooltip
-//                                 title={
-//                                     cameraEnabled
-//                                         ? "Turn camera off"
-//                                         : "Turn camera on"
-//                                 }
-//                             >
-//                                 <Button
-//                                     shape="circle"
-//                                     size="large"
-//                                     className={
-//                                         !cameraEnabled ? "control-active" : ""
-//                                     }
-//                                     icon={
-//                                         cameraEnabled
-//                                             ? <VideoCameraOutlined />
-//                                             : <VideoCameraAddOutlined />
-//                                     }
-//                                     onClick={() =>
-//                                         setCameraEnabled((value) => !value)
-//                                     }
-//                                 />
-//                             </Tooltip>
-//                         )}
-
-//                         <Tooltip title={speakerEnabled ? "Speaker on" : "Speaker off"}>
-//                             <Button
-//                                 shape="circle"
-//                                 size="large"
-//                                 className={
-//                                     !speakerEnabled ? "control-active" : ""
-//                                 }
-//                                 icon={<SoundOutlined />}
-//                                 onClick={() =>
-//                                     setSpeakerEnabled((value) => !value)
-//                                 }
-//                             />
-//                         </Tooltip>
-
-//                         <Tooltip title="End call">
-//                             <Button
-//                                 danger
-//                                 type="primary"
-//                                 shape="circle"
-//                                 size="large"
-//                                 icon={<PhoneOutlined />}
-//                                 onClick={handleEndCall}
-//                                 className="group-call-end-button"
-//                             />
-//                         </Tooltip>
-//                     </div>
-//                 )}
-//             </div>
-//         </Modal>
-//     );
-// }
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -470,6 +21,7 @@ import {
     ExpandAltOutlined,
     HolderOutlined,
     TeamOutlined,
+    CloseOutlined,
 } from "@ant-design/icons";
 
 import { groupService } from "../../services/groupServices";
@@ -495,7 +47,7 @@ export default function GroupCallingModal({
     const [members, setMembers] = useState<GroupMember[]>([]);
     const [participants, setParticipants] = useState<Participant[]>([]);
     const [loading, setLoading] = useState(false);
-
+    console.log("participantsDetails", participants)
     const [callStarted, setCallStarted] = useState(false);
     const [muted, setMuted] = useState(false);
     const [cameraEnabled, setCameraEnabled] = useState(
@@ -510,12 +62,16 @@ export default function GroupCallingModal({
     const [isDragging, setIsDragging] = useState(false);
     const dragOffsetRef = useRef({ x: 0, y: 0 });
     const hasDraggedRef = useRef(false);
-
     const groupId = useMemo(
         () => group?.groupId || group?.id || "",
         [group]
     );
+    const [activeParticipants, setActiveParticipants] = useState<Participant[]>([]);
+    const [ringingParticipants, setRingingParticipants] = useState<Participant[]>([]);
+    const [callId, setCallId] = useState<string | null>(null);
 
+    const ringtoneRef = useRef<HTMLAudioElement>(null);
+    const ringbackRef = useRef<HTMLAudioElement>(null);
     const loadMembers = useCallback(async () => {
         if (!groupId) return;
 
@@ -538,7 +94,6 @@ export default function GroupCallingModal({
                 (member) =>
                     member.status?.toUpperCase() === "ACTIVE"
             );
-
             setMembers(activeMembers);
         } catch (error) {
             console.error("Unable to load group call participants:", error);
@@ -575,9 +130,9 @@ export default function GroupCallingModal({
             setDragPosition((prev) =>
                 prev
                     ? {
-                          x: Math.min(Math.max(12, prev.x), maxX),
-                          y: Math.min(Math.max(12, prev.y), maxY),
-                      }
+                        x: Math.min(Math.max(12, prev.x), maxX),
+                        y: Math.min(Math.max(12, prev.y), maxY),
+                    }
                     : null
             );
         };
@@ -640,7 +195,7 @@ export default function GroupCallingModal({
             const result = await Promise.all(
                 members.map(async (member) => {
                     const memberId = String(member.userId);
-
+                    // const memberUserId = String(member.userEmail);
                     const contact = contacts.find(
                         (item) =>
                             String(item.id) === memberId ||
@@ -656,7 +211,7 @@ export default function GroupCallingModal({
                         (memberId === String(currentUserId)
                             ? "You"
                             : `User ${memberId}`);
-
+                    // (memberUserId === contact?.email)
                     let avatar: string | undefined;
 
                     try {
@@ -670,6 +225,7 @@ export default function GroupCallingModal({
                         name,
                         role: member.role || "MEMBER",
                         isMe: memberId === String(currentUserId),
+                        email: contact?.email,
                         avatar,
                     };
                 })
@@ -693,32 +249,154 @@ export default function GroupCallingModal({
             return;
         }
 
-        const callId = crypto.randomUUID();
+        const newCallId = crypto.randomUUID();
 
-        const payload = {
-            callId,
+        const me = participants.find(
+            (member) => member.isMe
+        );
+
+        if (!me) {
+            antdMessage.error("Your participant details could not be found");
+            return;
+        }
+
+        const invited = participants.filter(
+            (member) => !member.isMe && member.email
+        );
+
+        setCallId(newCallId);
+        setActiveParticipants([me]);
+        setRingingParticipants(invited);
+        setCallStarted(true);
+
+        webSocketService.publish("/app/group.call", {
+            callId: newCallId,
             groupId,
             senderId: String(currentUserId),
             signalType: "CALL_REQUEST",
             callType,
-            participants: participants.map((member) => member.id),
+            participants: invited.map((member) => member.email),
+        });
+    };
+
+const handleEndCall = () => {
+    ringbackRef.current?.pause();
+    ringtoneRef.current?.pause();
+
+    ringbackRef.current && (ringbackRef.current.currentTime = 0);
+    ringtoneRef.current && (ringtoneRef.current.currentTime = 0);
+
+    setCallStarted(false);
+    setCallId(null);
+    setActiveParticipants([]);
+    setRingingParticipants([]);
+    setMuted(false);
+    setCameraEnabled(callType === "VIDEO");
+    setSpeakerEnabled(true);
+    setIsMinimized(false);
+    setDragPosition(null);
+    setIsDragging(false);
+
+    onClose();
+};
+    useEffect(() => {
+        if (!open || !callId) return;
+
+        const handleGroupSignal = (event: Event) => {
+            const signal = (event as CustomEvent).detail;
+
+            if (!signal || signal.callId !== callId) return;
+
+            const sender = String(signal.senderId || "").toLowerCase();
+
+            const participant = participants.find(
+                (item) =>
+                    String(item.email || "").toLowerCase() === sender ||
+                    String(item.id) === sender
+            );
+
+            if (!participant || participant.isMe) return;
+
+            switch (String(signal.signalType).toUpperCase()) {
+                case "CALL_ACCEPT":
+                case "ACCEPT": {
+                    setActiveParticipants((previous) =>
+                        previous.some((item) => item.id === participant.id)
+                            ? previous
+                            : [...previous, participant]
+                    );
+
+                    setRingingParticipants((previous) =>
+                        previous.filter((item) => item.id !== participant.id)
+                    );
+                    break;
+                }
+
+                case "CALL_REJECT":
+                case "REJECT":
+                case "CALL_BUSY":
+                case "BUSY":
+                case "CALL_END": {
+                    setRingingParticipants((previous) =>
+                        previous.filter((item) => item.id !== participant.id)
+                    );
+
+                    setActiveParticipants((previous) =>
+                        previous.filter((item) => item.id !== participant.id)
+                    );
+                    break;
+                }
+
+                default:
+                    break;
+            }
         };
 
-        webSocketService.publish("/app/group.call", payload);
+        window.addEventListener("pchat:call-signal", handleGroupSignal);
 
-        setCallStarted(true);
-    };
+        return () => {
+            window.removeEventListener("pchat:call-signal", handleGroupSignal);
+        };
+    }, [open, callId, participants]);
+    // Caller hears ringback while nobody has accepted.
+    useEffect(() => {
+        const audio = ringbackRef.current;
 
-    const handleEndCall = () => {
-        setCallStarted(false);
-        setMuted(false);
-        setCameraEnabled(callType === "VIDEO");
-        setSpeakerEnabled(true);
-        setIsMinimized(false);
-        setDragPosition(null);
-        setIsDragging(false);
-        onClose();
-    };
+        if (!audio) return;
+
+        const shouldRing =
+            callStarted &&
+            ringingParticipants.length > 0 &&
+            activeParticipants.length <= 1;
+
+        if (shouldRing) {
+            audio.loop = true;
+            audio.volume = 1;
+            void audio.play().catch((error) =>
+                console.warn("Group ringback playback failed:", error)
+            );
+        } else {
+            audio.pause();
+            audio.currentTime = 0;
+        }
+
+        return () => {
+            audio.pause();
+            audio.currentTime = 0;
+        };
+    }, [callStarted, ringingParticipants.length, activeParticipants.length]);
+
+    // Stop all audio when the call modal closes.
+    useEffect(() => {
+        if (open) return;
+
+        [ringbackRef.current, ringtoneRef.current].forEach((audio) => {
+            if (audio) {
+                audio.pause();
+                audio.currentTime = 0;
+            }
+        });
+    }, [open]);
 
     const callTitle =
         callType === "VIDEO" ? "Group video call" : "Group audio call";
@@ -767,6 +445,13 @@ export default function GroupCallingModal({
                                     icon={<MinusOutlined />}
                                     onClick={() => setIsMinimized(true)}
                                     aria-label="Minimize call"
+                                />
+                            </Tooltip>
+                            <Tooltip title="Close">
+                                <Button
+                                    type="text"
+                                    icon={<CloseOutlined />}
+                                    onClick={handleEndCall}
                                 />
                             </Tooltip>
                         </div>
@@ -856,12 +541,15 @@ export default function GroupCallingModal({
                                         <div className="group-call-active-status">
                                             <div className="group-call-status-dot" />
                                             <Text type="secondary">
-                                                Group call interface preview
+                                                {activeParticipants.length} joined
+                                                {ringingParticipants.length > 0
+                                                    ? ` · ${ringingParticipants.length} ringing`
+                                                    : ""}
                                             </Text>
                                         </div>
 
                                         <div className="group-call-participant-grid active">
-                                            {participants.map((participant) => (
+                                            {activeParticipants.map((participant) => (
                                                 <ParticipantTile
                                                     key={participant.id}
                                                     participant={participant}
@@ -871,15 +559,42 @@ export default function GroupCallingModal({
                                             ))}
                                         </div>
 
-                                        <div className="group-call-media-notice">
+                                        {/* <div className="group-call-media-notice">
                                             Media connection will be enabled when
                                             the group-call backend is integrated.
-                                        </div>
+                                        </div> */}
                                     </div>
                                 )}
                             </>
                         )}
                     </div>
+                    {ringingParticipants.length > 0 && (
+                        <div className="group-call-ringing">
+                            {/* <Text strong>Ringing...</Text> */}
+
+                            <div className="group-call-ringing-list">
+                                {ringingParticipants.map((participant) => (
+                                    <div
+                                        key={participant.id}
+                                        className="group-call-ringing-item"
+                                    >
+                                        <Avatar src={participant.avatar}>
+                                            {participant.name?.charAt(0)}
+                                        </Avatar>
+
+                                        <div>
+                                            <Text strong>{participant.name}</Text>
+                                            <div>
+                                                <Text type="secondary">Calling...</Text>
+                                            </div>
+                                        </div>
+
+                                        <Spin size="small" />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {callStarted && (
                         <div className="group-call-controls">
@@ -965,11 +680,11 @@ export default function GroupCallingModal({
                     style={
                         dragPosition
                             ? {
-                                  left: `${dragPosition.x}px`,
-                                  top: `${dragPosition.y}px`,
-                                  right: "auto",
-                                  bottom: "auto",
-                              }
+                                left: `${dragPosition.x}px`,
+                                top: `${dragPosition.y}px`,
+                                right: "auto",
+                                bottom: "auto",
+                            }
                             : undefined
                     }
                 >
@@ -989,9 +704,8 @@ export default function GroupCallingModal({
                                 className="minimized-avatar"
                             />
                             <span
-                                className={`minimized-status-dot ${
-                                    callStarted ? "is-live" : "is-ringing"
-                                }`}
+                                className={`minimized-status-dot ${callStarted ? "is-live" : "is-ringing"
+                                    }`}
                             />
                         </div>
 
@@ -1000,9 +714,8 @@ export default function GroupCallingModal({
                                 {group.name}
                             </span>
                             <span
-                                className={`minimized-call-duration ${
-                                    callStarted ? "is-live" : ""
-                                }`}
+                                className={`minimized-call-duration ${callStarted ? "is-live" : ""
+                                    }`}
                             >
                                 {callStarted
                                     ? `${participants.length} in call`
@@ -1049,7 +762,19 @@ export default function GroupCallingModal({
                         </Button>
                     </div>
                 </div>
+
             )}
+            <audio
+                ref={ringbackRef}
+                src="/RingBack.mp3"
+                preload="auto"
+            />
+
+            <audio
+                ref={ringtoneRef}
+                src="/ringtone.mp3"
+                preload="auto"
+            />
         </>
     );
 }

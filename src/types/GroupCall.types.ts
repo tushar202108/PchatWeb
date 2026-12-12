@@ -20,5 +20,6 @@ export interface Participant {
     name: string;
     role: string;
     isMe: boolean;
+    email?: string;
     avatar?: string;
 }

@@ -268,6 +268,21 @@ const onFinish = async (values: { name: string }) => {
         footer={null}
         centered
         className="profile-modal"
+         styles={{
+          content: {
+            background: "var(--modal-bg)",
+            padding: 0,
+            border: "1px solid var(--border-strong)",
+            borderRadius: 14,
+            overflow: "hidden",
+            boxShadow: "var(--glass-shadow)",
+          },
+          container: {
+            background: "var(--modal-bg)",
+            color: "var(--text-primary)",
+            padding: 16,
+          },
+        } as any}
       >
         {!isCameraActive ? (
           <Space direction="vertical" size={12} style={{ width: "100%", padding: "10px 0" }}>

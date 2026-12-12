@@ -4,6 +4,7 @@ export interface GroupMember {
     id: string;
     userId: string;
     role: string;
+    userEmail: string;
     status: string;
     joinedAt?: string;
     leftAt?: string | null;

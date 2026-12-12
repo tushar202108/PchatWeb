@@ -37,42 +37,77 @@ export default function ConversationItem({
   const isGroup = Boolean(
     item.isGroup || item.groupId || item.id.startsWith("group-")
   );
+  // const profileUserId = String(item.userId ?? item.id);
+console.log("itemOfUserDetails",item)
 
-  useEffect(() => {
+useEffect(() => {
     let cancelled = false;
 
-    setProfileImage(null);
-
     const loadImage = async () => {
-      try {
-        const imageUrl = isGroup
-          ? item.groupImage
-            ? await ProfileImage.getGroupProfileImage(item.groupImage)
-            : null
-          : await ProfileImage.getProfileImage(item.id);
+        setProfileImage(null);
 
-        if (!cancelled) {
-          setProfileImage(imageUrl || null);
-        }
-      } catch (error) {
-        console.error(
-          "Profile image loading failed:",
-          isGroup ? item.groupImage : item.id,
-          error
-        );
+        try {
+            if (isGroup) {
+                if (!item.groupImage) return;
 
-        if (!cancelled) {
-          setProfileImage(null);
+                const imageUrl =
+                    await ProfileImage.getGroupProfileImage(
+                        item.groupImage
+                    );
+
+                if (!cancelled) {
+                    setProfileImage(imageUrl);
+                }
+
+                return;
+            }
+
+            // Use the actual peer user ID, not conversation ID.
+            const peerUserId = item.id;
+
+            if (peerUserId == null) {
+                console.error(
+                    "Missing peer user ID for conversation:",
+                    item
+                );
+                return;
+            }
+
+            console.log("Loading profile image:", {
+                conversationId: item.id,
+                peerUserId: String(peerUserId),
+                username: item.username,
+            });
+
+            const imageUrl =
+                await ProfileImage.getProfileImage(peerUserId);
+
+            if (!cancelled) {
+                setProfileImage(imageUrl);
+            }
+        } catch (error) {
+            console.error("Profile image loading failed:", error);
+
+            if (!cancelled) {
+                setProfileImage(null);
+            }
         }
-      }
     };
 
     void loadImage();
 
     return () => {
-      cancelled = true;
+        cancelled = true;
     };
-  }, [item.id, item.groupImage, isGroup]);
+}, [
+    item.id,
+    item.uniqueId,
+    item.userId,
+    item.groupImage,
+    item.username,
+    isGroup,
+]);
+
 
   return (
     <Dropdown

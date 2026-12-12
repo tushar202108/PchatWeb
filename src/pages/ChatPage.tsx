@@ -1367,43 +1367,43 @@ export default function ChatPage() {
 
               {/* Group information */}
               {isSelectedGroup && (
-      <>
-            <GroupInfoModal
-                  open={groupInfoOpen}
-                  group={selected}
-                  messages={messages}
-                  currentUserId={userId}
-                  contacts={contacts.map((contact) => ({
-                    id: String(contact.id),
-                    name: contact.name,
-                    email: contact.subtitle,
-                  }))}
-                  onClose={() => setGroupInfoOpen(false)}
-                  onClearChat={handleClearGroupChat}
-                  onLeaveGroup={handleLeaveGroup}
-                  onGroupWallpaperChange={
-                    handleWallpaperChange
-                  }
-                  onChangeGroupImage={
-                    handleChangeGroupImage
-                  }
-                  onGroupDetailsUpdated={
-                    handleGroupDetailsUpdated
-                  }
-                />
-                <GroupCallingModal
-    open={groupCallOpen}
-    group={selected && isSelectedGroup ? selected : null}
-    currentUserId={String(userId)}
-    contacts={contacts.map((contact) => ({
-        id: String(contact.id),
-        name: contact.name,
-        email: contact.subtitle,
-    }))}
-    callType={groupCallType}
-    onClose={() => setGroupCallOpen(false)}
-/>
-      </>
+                <>
+                  <GroupInfoModal
+                    open={groupInfoOpen}
+                    group={selected}
+                    messages={messages}
+                    currentUserId={userId}
+                    contacts={contacts.map((contact) => ({
+                      id: String(contact.id),
+                      name: contact.name,
+                      email: contact.subtitle,
+                    }))}
+                    onClose={() => setGroupInfoOpen(false)}
+                    onClearChat={handleClearGroupChat}
+                    onLeaveGroup={handleLeaveGroup}
+                    onGroupWallpaperChange={
+                      handleWallpaperChange
+                    }
+                    onChangeGroupImage={
+                      handleChangeGroupImage
+                    }
+                    onGroupDetailsUpdated={
+                      handleGroupDetailsUpdated
+                    }
+                  />
+                  <GroupCallingModal
+                    open={groupCallOpen}
+                    group={selected && isSelectedGroup ? selected : null}
+                    currentUserId={String(userId)}
+                    contacts={contacts.map((contact) => ({
+                      id: String(contact.id),
+                      name: contact.name,
+                      email: contact.subtitle,
+                    }))}
+                    callType={groupCallType}
+                    onClose={() => setGroupCallOpen(false)}
+                  />
+                </>
               )}
             </>
           ) : (
