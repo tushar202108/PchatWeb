@@ -9,7 +9,7 @@
 [![WebSockets](https://img.shields.io/badge/Protocol-WebSockets-orange?style=for-the-badge&logo=socket.io&logoColor=white)](#)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](#)
 
-*A high-speed, WhatsApp-style private chat application engineered for secure campus communication and privacy-first users—featuring End-to-End Encryption, strict Zero-Database storage, Gmail OTP signup, one-view ephemeral media, per-chat wallpapers, theme customization, real-time calling, and full group administration.*
+*A high-speed, WhatsApp-style private chat application engineered for secure campus communication and privacy-first users—featuring End-to-End Encryption, strict Zero-Database storage, Gmail OTP signup, one-view ephemeral media, per-chat wallpapers, theme customization, real-time calling, group whiteboards, and full group administration.*
 
 [Features](#-features) • [Screenshots](#-screenshots) • [Architecture](#-architecture--how-it-works) • [Installation](#-installation) • [Security Vision](#-future-security-vision)
 
@@ -50,10 +50,11 @@
 | 🗑️ **Delete for Everyone** | Remove sent messages across participants in the conversation. |
 | 🖼️ **Media Sharing & Shared Media Gallery** | Share pictures, documents, and links directly in chat, with a **Shared Media Gallery** to browse shared files and media. |
 
-### 👥 Group Management
+### 👥 Group Management & Collaboration
 | Feature | Details |
 | :--- | :--- |
 | 👨‍👩‍👧‍👦 **Group Creation** | Create group chats for classes, clubs, or project teams. |
+| 🎨 **Interactive Group Whiteboard** | Built-in multi-page canvas for groups featuring freehand drawing, shapes, text boxes, color palettes, layer management, undo/redo, local saving, and **PDF export**. |
 | 👑 **Multiple Admins** | Assign multiple group admins to share moderation and group management. |
 | 🚫 **Remove Action for Admin** | Admins can remove members from the group. |
 | 🚪 **Leave Group** | Members can leave a group at any time. |
@@ -84,6 +85,12 @@
   <img width="1669" height="1031" alt="pChat theme and wallpaper customization" src="https://github.com/user-attachments/assets/f4aef49f-e678-4e58-b77d-852d2168407c" />
   <img width="1666" height="1030" alt="pChat privacy and one-view options" src="https://github.com/user-attachments/assets/5e00ab6d-998c-4c9b-bd45-aa7c1194638f" />
   <img width="1666" height="1028" alt="pChat conversation settings" src="https://github.com/user-attachments/assets/dde11d54-735c-4d41-906b-31c8309d44be" />
+</div>
+
+### Group Whiteboard
+<div align="center">
+  <!-- Paste your uploaded GitHub asset URL for the whiteboard screenshot in src="" below -->
+  <img width="1919" height="1028" alt="pChat group whiteboard canvas with drawing tools, layers, and PDF export" src="YOUR_WHITEBOARD_SCREENSHOT_URL_HERE" />
 </div>
 
 ### Calling Feature
@@ -148,6 +155,7 @@ pChat routes encrypted traffic over WebSockets without persisting messages, pict
 
 - **Client-Side Key Management & Verification:** Expanded key-fingerprint verification and session controls.
 - **Ephemeral Delivery Guarantees:** Tightening transient routing behavior so undelivered payloads never become persistent database records.
+- **Real-Time Multi-User Whiteboard Sync:** Live WebSocket cursor and canvas synchronization across group members.
 - **Campus & Enterprise Deployment Controls:** Configurable network/domain policies for private campus and team rollouts.
 
 ---
