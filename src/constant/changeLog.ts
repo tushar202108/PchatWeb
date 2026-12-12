@@ -406,4 +406,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+    {
+    id: 37,
+    title: "V-0.3.1",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "Group call Implemented",
+      },
+    ],
+  },
 ];
