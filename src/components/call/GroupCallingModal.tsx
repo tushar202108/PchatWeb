@@ -33,6 +33,7 @@ import "./groupCalling.css";
 import { webSocketService } from "../../Axios/webSocketService";
 import type { GroupCallingModalProps, Participant } from "../../types/GroupCall.types";
 import { ParticipantTile } from "./groupcallTileFunction";
+import type { GroupCallSignalType } from "../../types/calling.types";
 
 const { Text, Title } = Typography;
 
@@ -279,26 +280,26 @@ export default function GroupCallingModal({
         });
     };
 
-const handleEndCall = () => {
-    ringbackRef.current?.pause();
-    ringtoneRef.current?.pause();
+    const handleEndCall = () => {
+        ringbackRef.current?.pause();
+        ringtoneRef.current?.pause();
 
-    ringbackRef.current && (ringbackRef.current.currentTime = 0);
-    ringtoneRef.current && (ringtoneRef.current.currentTime = 0);
+        ringbackRef.current && (ringbackRef.current.currentTime = 0);
+        ringtoneRef.current && (ringtoneRef.current.currentTime = 0);
 
-    setCallStarted(false);
-    setCallId(null);
-    setActiveParticipants([]);
-    setRingingParticipants([]);
-    setMuted(false);
-    setCameraEnabled(callType === "VIDEO");
-    setSpeakerEnabled(true);
-    setIsMinimized(false);
-    setDragPosition(null);
-    setIsDragging(false);
+        setCallStarted(false);
+        setCallId(null);
+        setActiveParticipants([]);
+        setRingingParticipants([]);
+        setMuted(false);
+        setCameraEnabled(callType === "VIDEO");
+        setSpeakerEnabled(true);
+        setIsMinimized(false);
+        setDragPosition(null);
+        setIsDragging(false);
 
-    onClose();
-};
+        onClose();
+    };
     useEffect(() => {
         if (!open || !callId) return;
 
@@ -317,9 +318,8 @@ const handleEndCall = () => {
 
             if (!participant || participant.isMe) return;
 
-            switch (String(signal.signalType).toUpperCase()) {
-                case "CALL_ACCEPT":
-                case "ACCEPT": {
+            switch (signal.signalType as GroupCallSignalType) {
+                case "CALL_ACCEPT": {
                     setActiveParticipants((previous) =>
                         previous.some((item) => item.id === participant.id)
                             ? previous
@@ -333,9 +333,7 @@ const handleEndCall = () => {
                 }
 
                 case "CALL_REJECT":
-                case "REJECT":
                 case "CALL_BUSY":
-                case "BUSY":
                 case "CALL_END": {
                     setRingingParticipants((previous) =>
                         previous.filter((item) => item.id !== participant.id)

@@ -90,10 +90,14 @@ export interface CallSignal {
 }
 
 export type GroupCallSignalType =
-  | "CALL_REQUEST"
-  | "CALL_JOIN"
-  | "CALL_LEAVE"
-  | "CALL_END";
+    | "CALL_REQUEST"
+    | "CALL_ACCEPT"
+    | "CALL_REJECT"
+    | "CALL_BUSY"
+    | "CALL_OFFER"
+    | "CALL_ANSWER"
+    | "ICE_CANDIDATE"
+    | "CALL_END";
 
 export interface GroupCallSignal {
   callId: string;
