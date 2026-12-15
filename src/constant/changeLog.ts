@@ -439,4 +439,15 @@ export const CHANGELOG_DATA = [
       },
     ],
   },
+   {
+    id: 40,
+    title: "V-0.3.4",
+    date: "Dec 07, 2026", 
+    tags: `© ${new Date().getFullYear()} ${"pChats"}. All rights reserved.`,
+    logs: [
+      {
+        description: "stable Version",
+      },
+    ],
+  },
 ];
