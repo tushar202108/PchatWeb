@@ -140,7 +140,7 @@ export function useChatMessages(options: Options) {
 
     const messageId = crypto.randomUUID();
     const senderId = userEmail;
-    const receiverId = String(selected.username ?? "");
+    const receiverId = String(selected.username ?? selected.groupId);
     const conversationId = String(selected.id);
     const filesToUpload = [...attachments];
     const mediaFiles = filesToUpload.filter(

@@ -1,4 +1,5 @@
 import type { Conversation } from "./chats.type";
+import type { GroupCallSignal } from "./calling.types";
 
 export interface GroupCallContact {
     id: string;
@@ -12,6 +13,9 @@ export interface GroupCallingModalProps {
     currentUserId: string;
     contacts?: GroupCallContact[];
     callType: "AUDIO" | "VIDEO";
+    incomingCall?: GroupCallSignal | null;
+    onAcceptIncoming?: (senderId: string) => void;
+    onRejectIncoming?: () => void;
     onClose: () => void;
 }
 

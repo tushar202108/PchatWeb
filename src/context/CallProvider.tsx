@@ -1,8 +1,4 @@
-
-// src/context/CallProvider.tsx
-
 import {
-    createContext,
     useCallback,
     useContext,
     useEffect,
@@ -10,59 +6,20 @@ import {
     useState,
     type ReactNode,
 } from "react";
-
+import { webSocketService } from "../Axios/webSocketService";
 import CallingModal from "../components/call/CallingModal";
 import { useWebRTCCall } from "../hooks/useWebRTCCall";
 import {
-    type CallSignal,
+    CallContext,
+    type ActiveCall,
+    type CallContextValue,
     type CallSignalType,
     type CallType,
+    type GroupCallSignal,
+    type IncomingCall,
+    type IncomingCallSignal,
 } from "../types/calling.types";
 import { callService } from "../services/Calling/callService";
-
-export interface ActiveCall {
-    callId: string;
-    receiverId: string;
-    callType: CallType;
-    status: "RINGING" | "ACCEPTED";
-    callerName?: string;
-}
-
-export interface IncomingCall {
-    callId: string;
-    callerId: string;
-    callType: CallType;
-}
-
-interface IncomingCallSignal extends CallSignal {
-    senderId?: string;
-    senderName?: string;
-}
-
-interface CallContextValue {
-    activeCall: ActiveCall | null;
-    incomingCall: IncomingCall | null;
-    localStream: MediaStream | null;
-    remoteStream: MediaStream | null;
-    mediaError: string | null;
-    isMuted: boolean;
-    isCameraOff: boolean;
-    callDuration: number;
-    formatCallDuration: (seconds: number) => string;
-
-    startCall: (
-        peerId: string,
-        callType: CallType,
-        callerName?: string,
-    ) => Promise<void>;
-    acceptIncomingCall: () => Promise<void>;
-    rejectIncomingCall: () => void;
-    endActiveCall: () => void;
-    toggleMute: () => void;
-    toggleCamera: () => void;
-}
-
-const CallContext = createContext<CallContextValue | undefined>(undefined);
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const {
@@ -85,11 +42,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const incomingAudioRef = useRef<HTMLAudioElement | null>(null);
     const callStartedAtRef = useRef<number | null>(null);
     const ringbackAudioRef = useRef<HTMLAudioElement | null>(null);
+    const [incomingGroupCall, setIncomingGroupCall] =
+        useState<GroupCallSignal | null>(null);
     const resetCall = useCallback(() => {
         cleanup();
         callStartedAtRef.current = null;
         setActiveCall(null);
         setIncomingCall(null);
+        setIncomingGroupCall(null);
         setCallDuration(0);
     }, [cleanup]);
 
@@ -105,7 +65,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     // Start an outgoing call.
     const startCall = useCallback(
         async (peerId: string, callType: CallType, callerName?: string) => {
-            if (activeCall || incomingCall) {
+            if (activeCall || incomingCall || incomingGroupCall) {
                 console.warn("Another call is already active.");
                 return;
             }
@@ -204,10 +164,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }, [incomingCall, acceptIncomingMedia, resetCall]);
     useEffect(() => {
         const audio = incomingAudioRef.current;
-
         if (!audio) return;
 
-        if (incomingCall) {
+        if (incomingCall || incomingGroupCall) {
             audio.loop = true;
             audio.volume = 1;
 
@@ -223,7 +182,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             audio.pause();
             audio.currentTime = 0;
         };
-    }, [incomingCall?.callId]);
+    }, [incomingCall?.callId, incomingGroupCall?.callId]);
 
     // Reject an incoming call.
     const rejectIncomingCall = useCallback(() => {
@@ -253,11 +212,85 @@ export function CallProvider({ children }: { children: ReactNode }) {
         resetCall();
     }, [activeCall, resetCall]);
 
-    // Handle call signals dispatched by GlobalBroadcastListener.
+    const acceptIncomingGroupCall = useCallback(
+    (senderId: string) => {
+        if (!incomingGroupCall || !senderId) return;
+
+        const payload = {
+            callId: incomingGroupCall.callId,
+            groupId: incomingGroupCall.groupId,
+            senderId,
+            signalType: "CALL_ACCEPT",
+            callType: incomingGroupCall.callType,
+        };
+
+        console.log("[GROUP CALL] Accepting invitation:", payload);
+
+        webSocketService.publish("/app/group.call", payload);
+
+        setIncomingGroupCall(null);
+    },
+    [incomingGroupCall]
+);
+
+
+
+    const rejectIncomingGroupCall = useCallback(() => {
+        if (!incomingGroupCall) return;
+
+        webSocketService.publish("/app/group.call", {
+            callId: incomingGroupCall.callId,
+            groupId: incomingGroupCall.groupId,
+            signalType: "CALL_REJECT",
+            callType: incomingGroupCall.callType,
+        });
+
+        setIncomingGroupCall(null);
+    }, [incomingGroupCall]);
+
+
     const handleIncomingCallSignal = useCallback(
         async (signal: IncomingCallSignal) => {
             if (!signal?.callId || !signal.signalType) return;
-            if ((signal as any).groupId) return;
+
+            // Handle group calls separately from private calls.
+            const groupId = signal.groupId;
+            if (groupId) {
+                switch (signal.signalType as CallSignalType) {
+                    case "CALL_REQUEST": {
+                        if (activeCall || incomingCall || incomingGroupCall) {
+                            console.warn("Already handling another call.");
+                            return;
+                        }
+                        setIncomingGroupCall({
+                            callId: signal.callId,
+                            groupId,
+                            senderId: signal.senderId,
+                            senderName: signal.senderName,
+                            signalType: "CALL_REQUEST",
+                            callType: signal.callType,
+                        });
+
+                        break;
+                    }
+
+                    case "CALL_REJECT":
+                    case "CALL_BUSY":
+                    case "CALL_END": {
+                        setIncomingGroupCall((current) =>
+                            current?.callId === signal.callId ? null : current,
+                        );
+                        break;
+                    }
+
+                    default:
+                        console.log("Group call signal:", signal);
+                }
+
+                return;
+            }
+
+            // Existing one-to-one call handling.
             const senderId = signal.senderId;
 
             switch (signal.signalType as CallSignalType) {
@@ -267,7 +300,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                         return;
                     }
 
-                    if (activeCall || incomingCall) {
+                    if (activeCall || incomingCall || incomingGroupCall) {
                         callService.sendSignal({
                             callId: signal.callId,
                             receiverId: senderId,
@@ -302,10 +335,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 case "CALL_OFFER":
                 case "CALL_ANSWER":
                 case "ICE_CANDIDATE": {
-                    if (
-                        activeCall &&
-                        activeCall.callId === signal.callId
-                    ) {
+                    if (activeCall?.callId === signal.callId) {
                         await handleWebRTCSignal(signal);
                     }
                     break;
@@ -330,11 +360,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
         [
             activeCall,
             incomingCall,
+            incomingGroupCall,
             handleWebRTCSignal,
             resetCall,
         ],
     );
-
     // Listen globally; this provider remains mounted during route changes.
     useEffect(() => {
         const handleCallSignalEvent = (event: Event) => {
@@ -405,6 +435,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         endActiveCall,
         toggleMute,
         toggleCamera,
+        incomingGroupCall,
+        acceptIncomingGroupCall,
+        rejectIncomingGroupCall,
     };
 
     return (

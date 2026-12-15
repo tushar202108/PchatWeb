@@ -3198,3 +3198,125 @@ select,
 .scheduled-message-failed .anticon {
   font-size: 11px;
 }
+/* Mobile back button hidden on desktop */
+.mobile-back-btn {
+  display: none !important;
+}
+
+/* Mobile responsive chat/list switching */
+@media (max-width: 768px) {
+  .mobile-back-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-primary) !important;
+    flex-shrink: 0;
+  }
+
+  /* Override Ant Design Sider inline width on small screens */
+  .chat-sidebar {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    border-right: none !important;
+  }
+
+  /* Default on phone: show conversation list, hide chat panel */
+  .chat-layout:not(.mobile-chat-open) .chat-content {
+    display: none !important;
+  }
+
+  /* When a chat is opened on phone: hide conversation list, show chat panel */
+  .chat-layout.mobile-chat-open .chat-sidebar {
+    display: none !important;
+  }
+
+  .chat-layout.mobile-chat-open .chat-content {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-layout.show-chat .chat-sidebar {
+    display: none !important;
+  }
+
+  .chat-layout.show-chat .chat-content {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    overflow: hidden;
+  }
+
+  /* Header: prevent title/actions from overflowing horizontally */
+  .chat-header {
+    padding: 12px 14px;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .chat-header > * {
+    min-width: 0;
+  }
+
+  .chat-header .ant-typography {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Message list & bubbles */
+  .message-list {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .message-bubble {
+    max-width: 86%;
+    padding: 8px 12px 26px;
+    font-size: 13.5px;
+  }
+
+  .message-bubble.mine,
+  .message-bubble.theirs {
+    padding-right: 44px;
+  }
+
+  .message-bubble img,
+  .message-bubble video {
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    max-height: 200px;
+    border-radius: 8px;
+  }
+
+  /* Composer: keep input flexible and buttons from overflowing */
+  .message-composer {
+    padding: 10px 12px;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    align-items: flex-end;
+  }
+
+  .message-composer .ant-input,
+  .message-composer .ant-input-affix-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .message-composer .ant-btn {
+    flex-shrink: 0;
+  }
+
+  .message-composer .ant-btn-primary {
+    padding: 0 14px;
+  }
+}

@@ -164,7 +164,7 @@ export default function ProfileMenu({
       )}
 
       {/* Settings */}
-      <button
+      {/* <button
         type="button"
         role="menuitem"
         className="profile-menu-item"
@@ -172,10 +172,10 @@ export default function ProfileMenu({
       >
         <SettingOutlined className="profile-menu-icon" />
         <span className="profile-menu-label">Settings</span>
-      </button>
+      </button> */}
 
       {/* Privacy */}
-      <button
+      {/* <button
         type="button"
         role="menuitem"
         className="profile-menu-item"
@@ -183,7 +183,7 @@ export default function ProfileMenu({
       >
         <LockOutlined className="profile-menu-icon" />
         <span className="profile-menu-label">Privacy</span>
-      </button>
+      </button> */}
       <button
         type="button"
         role="menuitem"

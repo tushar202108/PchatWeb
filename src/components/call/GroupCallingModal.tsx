@@ -43,6 +43,9 @@ export default function GroupCallingModal({
     currentUserId,
     contacts = [],
     callType,
+    incomingCall = null,
+    onAcceptIncoming,
+    onRejectIncoming,
     onClose,
 }: GroupCallingModalProps) {
     const [members, setMembers] = useState<GroupMember[]>([]);
@@ -279,8 +282,61 @@ export default function GroupCallingModal({
             participants: invited.map((member) => member.email),
         });
     };
+    const handleAcceptIncoming = () => {
+        if (!incomingCall) return;
 
+        if (!groupId || !participants.length) {
+            antdMessage.warning("Group participants are not loaded yet");
+            return;
+        }
+
+        const me = participants.find((member) => member.isMe);
+
+        if (!me) {
+            antdMessage.error("Your participant details could not be found");
+            return;
+        }
+
+        const caller = participants.find(
+            (member) =>
+                String(member.id).toLowerCase() ===
+                String(incomingCall.senderId ?? "").toLowerCase() ||
+                String(member.email ?? "").toLowerCase() ===
+                String(incomingCall.senderId ?? "").toLowerCase()
+        );
+
+        setCallId(incomingCall.callId);
+        setActiveParticipants(
+            caller && caller.id !== me.id
+                ? [me, caller]
+                : [me]
+        );
+        setRingingParticipants([]);
+        setCallStarted(true);
+
+         onAcceptIncoming?.(String(currentUserId));
+    };
+
+    const handleRejectIncoming = () => {
+        onRejectIncoming?.();
+        onClose();
+    };
     const handleEndCall = () => {
+        if (callId && groupId) {
+        webSocketService.publish("/app/group.call", {
+            callId,
+            groupId,
+            signalType: "CALL_END",
+            callType,
+        });
+
+        console.log("[GROUP CALL] CALL_END sent:", {
+            callId,
+            groupId,
+            signalType: "CALL_END",
+            callType,
+        });
+    }
         ringbackRef.current?.pause();
         ringtoneRef.current?.pause();
 
@@ -469,11 +525,15 @@ export default function GroupCallingModal({
                                     <div className="group-call-lobby">
                                         <div className="group-call-lobby-heading">
                                             <Title level={3}>
-                                                Start a {callType.toLowerCase()} call
+                                                {incomingCall
+                                                    ? "Incoming group call"
+                                                    : `Start a ${callType.toLowerCase()} call`}
                                             </Title>
 
                                             <Text type="secondary">
-                                                All active group members are included.
+                                                {incomingCall
+                                                    ? `${incomingCall.senderName || incomingCall.senderId || "A group member"} is inviting you to join.`
+                                                    : "All active group members are included."}
                                             </Text>
                                         </div>
 
@@ -510,29 +570,53 @@ export default function GroupCallingModal({
                                                 />
                                             ))}
                                         </div>
-
                                         <div className="group-call-lobby-actions">
-                                            <Button
-                                                type="primary"
-                                                size="large"
-                                                icon={
-                                                    callType === "VIDEO"
-                                                        ? <VideoCameraOutlined />
-                                                        : <AudioOutlined />
-                                                }
-                                                onClick={handleStartCall}
-                                                disabled={!participants.length}
-                                            >
-                                                Start group call
-                                            </Button>
+                                            {incomingCall ? (
+                                                <>
+                                                    <Button
+                                                        type="primary"
+                                                        size="large"
+                                                        icon={<PhoneOutlined />}
+                                                        onClick={handleAcceptIncoming}
+                                                        disabled={loading || !participants.length}
+                                                    >
+                                                        Accept
+                                                    </Button>
 
-                                            <Button
-                                                size="large"
-                                                onClick={onClose}
-                                            >
-                                                Cancel
-                                            </Button>
+                                                    <Button
+                                                        danger
+                                                        size="large"
+                                                        onClick={handleRejectIncoming}
+                                                    >
+                                                        Reject
+                                                    </Button>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Button
+                                                        type="primary"
+                                                        size="large"
+                                                        icon={
+                                                            callType === "VIDEO"
+                                                                ? <VideoCameraOutlined />
+                                                                : <AudioOutlined />
+                                                        }
+                                                        onClick={handleStartCall}
+                                                        disabled={!participants.length}
+                                                    >
+                                                        Start group call
+                                                    </Button>
+
+                                                    <Button
+                                                        size="large"
+                                                        onClick={onClose}
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                </>
+                                            )}
                                         </div>
+
                                     </div>
                                 ) : (
                                     <div className="group-call-active">

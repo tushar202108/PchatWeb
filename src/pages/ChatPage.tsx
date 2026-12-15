@@ -66,7 +66,12 @@ export default function ChatPage() {
 
   // Global calling state and actions.
   // CallingModal and WebRTC are owned by CallProvider.
-  const { startCall: startGlobalCall } = useCall();
+  const {
+    startCall: startGlobalCall,
+    incomingGroupCall,
+    acceptIncomingGroupCall,
+    rejectIncomingGroupCall,
+  } = useCall();
   const [groupCallOpen, setGroupCallOpen] = useState(false);
   const [groupCallType, setGroupCallType] =
     useState<"AUDIO" | "VIDEO">("AUDIO");
@@ -900,6 +905,23 @@ export default function ChatPage() {
       !selected.username
     ),
   );
+
+  const incomingGroup = useMemo(() => {
+    if (!incomingGroupCall?.groupId) return null;
+
+    return conversations.find(
+      (conversation) =>
+        String(conversation.groupId ?? conversation.id) ===
+        String(incomingGroupCall.groupId),
+    ) ?? null;
+  }, [conversations, incomingGroupCall?.groupId]);
+
+  useEffect(() => {
+    if (incomingGroupCall) {
+      setGroupCallType(incomingGroupCall.callType);
+      setGroupCallOpen(true);
+    }
+  }, [incomingGroupCall?.callId]);
   //------------------Group-Call ----------------------------------------------
   const startGroupCall = useCallback(
     (callType: "AUDIO" | "VIDEO") => {
@@ -1391,18 +1413,6 @@ export default function ChatPage() {
                       handleGroupDetailsUpdated
                     }
                   />
-                  <GroupCallingModal
-                    open={groupCallOpen}
-                    group={selected && isSelectedGroup ? selected : null}
-                    currentUserId={String(userId)}
-                    contacts={contacts.map((contact) => ({
-                      id: String(contact.id),
-                      name: contact.name,
-                      email: contact.subtitle,
-                    }))}
-                    callType={groupCallType}
-                    onClose={() => setGroupCallOpen(false)}
-                  />
                 </>
               )}
             </>
@@ -1410,7 +1420,24 @@ export default function ChatPage() {
             <EmptyChat />
           )}
         </Content>
-
+       <GroupCallingModal
+    open={groupCallOpen || Boolean(incomingGroupCall)}
+    group={
+        incomingGroup ??
+        (selected && isSelectedGroup ? selected : null)
+    }
+    currentUserId={String(userId)}
+    contacts={contacts.map((contact) => ({
+        id: String(contact.id),
+        name: contact.name,
+        email: contact.subtitle,
+    }))}
+    callType={incomingGroupCall?.callType ?? groupCallType}
+    incomingCall={incomingGroupCall}
+    onAcceptIncoming={acceptIncomingGroupCall}
+    onRejectIncoming={rejectIncomingGroupCall}
+    onClose={() => setGroupCallOpen(false)}
+/>
         {/* New chat modal */}
         <NewChatModal
           open={newChatVisible}
